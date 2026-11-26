@@ -1,0 +1,92 @@
+'use strict';
+// Builds the DIFF version of the Chrome extension: it carries only our edits, never the game's own files.
+//   node tools/build-diff-extension.js            -> mods/extension  (load unpacked)   and a stub test dir mods/stubs
+//
+// How it works
+//  1. mod-build.js writes patched copies of the game's chunks into mods/patched (used here only as the target).
+//  2. For every patched chunk this script diffs original -> patched and keeps just the edits, each with enough
+//     surrounding text to be found again in the live file.
+//  3. In the extension, the chunk's URL is redirected to a tiny stub. The stub downloads the REAL chunk from the site,
+//     applies the edits in the browser, and runs the result. If any edit cannot be found exactly once, the stub runs the
+//     original chunk unchanged and logs a warning (the game still works, NIX is just missing).
+const fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..');
+const SRC = path.join(root, process.env.SRC_DIR || 'site-js-live'), PATCHED = path.join(root, 'mods', 'patched');
+const OUT = path.join(root, 'mods', 'extension'), STUBS = path.join(root, 'mods', 'stubs');
+const K = 64, CTX0 = 40, MERGE = 120;
+
+// edits between a and b: [{i, del, ins}] by resyncing on 64-character windows of a found in b
+function diff(a, b) {
+  const edits = []; let i = 0, j = 0;
+  for (;;) {
+    while (i < a.length && j < b.length && a.charCodeAt(i) === b.charCodeAt(j)) { i++; j++; }
+    if (i >= a.length && j >= b.length) break;
+    let done = false;
+    for (let d = 0; d <= a.length - i && !done; d++) {
+      const w = a.substr(i + d, K);
+      if (w.length < K) { edits.push({ i, del: a.slice(i), ins: b.slice(j) }); i = a.length; j = b.length; done = true; break; }
+      const k = b.indexOf(w, j);
+      if (k >= 0) { edits.push({ i, del: a.slice(i, i + d), ins: b.slice(j, k) }); i += d; j = k; done = true; }
+      if (d > 20000) throw new Error('diff: no resync within 20000 characters at ' + i);
+    }
+  }
+  return edits;
+}
+// merge near edits, then give each edit unique context
+function contexted(a, edits) {
+  const merged = [];
+  for (const e of edits) {
+    const last = merged[merged.length - 1];
+    if (last && e.i - (last.i + last.del.length) < MERGE) { const gap = a.slice(last.i + last.del.length, e.i); last.del += gap + e.del; last.ins += gap + e.ins; } else merged.push({ ...e });
+  }
+  return merged.map(e => {
+    for (let c = CTX0; ; c += 40) {
+      const f = a.slice(Math.max(0, e.i - c), e.i + e.del.length + c);
+      const n = a.split(f).length - 1;
+      if (n === 1) return { f, r: a.slice(Math.max(0, e.i - c), e.i) + e.ins + a.slice(e.i + e.del.length, e.i + e.del.length + c) };
+      if (c > 4000) throw new Error('edit at ' + e.i + ' has no unique context');
+    }
+  });
+}
+function apply(t, edits) {
+  const pos = edits.map(e => { const i = t.indexOf(e.f); if (i < 0 || t.indexOf(e.f, i + 1) >= 0) throw new Error('anchor not found exactly once'); return { i, e }; }).sort((x, y) => x.i - y.i);
+  for (let k = 1; k < pos.length; k++) if (pos[k].i < pos[k - 1].i + pos[k - 1].e.f.length) throw new Error('overlapping edits');
+  let out = '', at = 0; for (const p of pos) { out += t.slice(at, p.i) + p.e.r; at = p.i + p.e.f.length; } return out + t.slice(at);
+}
+const ENGINE = `(function(){var NAME=__NAME__,EDITS=__EDITS__;
+var x=new XMLHttpRequest();x.open('GET',location.origin+'/_next/static/chunks/'+NAME,false);x.send();var t=x.responseText,out=t;
+try{if(x.status!==200)throw new Error('status '+x.status);var pos=[];
+for(var k=0;k<EDITS.length;k++){var i=t.indexOf(EDITS[k].f);if(i<0||t.indexOf(EDITS[k].f,i+1)>=0)throw new Error('anchor '+k+' not found exactly once');pos.push([i,EDITS[k]]);}
+pos.sort(function(a,b){return a[0]-b[0]});out='';var at=0;
+for(var m=0;m<pos.length;m++){if(pos[m][0]<at)throw new Error('overlap');out+=t.slice(at,pos[m][0])+pos[m][1].r;at=pos[m][0]+pos[m][1].f.length;}
+out+=t.slice(at);}catch(err){out=t;try{console.warn('[nix] the game changed, running '+NAME+' unmodified:',String(err.message||err));}catch(e){}}
+(0,eval)(out+'\\n//# sourceURL=nix-'+NAME);})();`;
+
+fs.rmSync(OUT, { recursive: true, force: true }); fs.rmSync(STUBS, { recursive: true, force: true });
+fs.mkdirSync(path.join(OUT, 'files'), { recursive: true }); fs.mkdirSync(STUBS, { recursive: true });
+const rules = []; let id = 1, total = 0;
+const rule = (regex, file, types) => rules.push({ id: id++, priority: 1, action: { type: 'redirect', redirect: { extensionPath: '/files/' + file } }, condition: { regexFilter: regex, resourceTypes: types, requestDomains: ['rebuilt.frsim.com'] } });
+for (const f of fs.readdirSync(PATCHED)) {
+  const a = fs.readFileSync(path.join(SRC, f), 'utf8'), b = fs.readFileSync(path.join(PATCHED, f), 'utf8');
+  const edits = contexted(a, diff(a, b));
+  if (apply(a, edits) !== b) throw new Error(f + ': applying the edits to the original does not give the patched file');
+  const stub = ENGINE.replace('__NAME__', () => JSON.stringify(f)).replace('__EDITS__', () => JSON.stringify(edits));
+  fs.writeFileSync(path.join(OUT, 'files', f), stub); fs.writeFileSync(path.join(STUBS, f), stub); total += stub.length;
+  rule('^https://rebuilt\\.frsim\\.com/_next/static/chunks/' + f.replace(/\./g, '\\.') + '(\\?.*)?$', f, ['script', 'other']);
+  console.log(f.padEnd(24), edits.length + ' edits', (stub.length / 1024).toFixed(0) + ' KB stub, verified byte-identical');
+}
+// model data (the team's CAD, full detail)
+for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', 'preview', f), path.join(OUT, 'files', f)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + f.replace(/\./g, '\\.') + '$', f, ['xmlhttprequest', 'other']); }
+fs.copyFileSync(path.join(__dirname, 'nix-guard.js'), path.join(OUT, 'guard.js'));
+fs.writeFileSync(path.join(OUT, 'rules.json'), JSON.stringify(rules, null, 1));
+fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
+  manifest_version: 3, name: 'BLAST Phoenix (10989) mod for REBUILT sim', version: '0.2.0',
+  description: 'Adds team 10989 BLAST Robotics Phoenix as a selectable robot. Carries only edits, downloads the game files from the site and patches them in your browser. Built for one game build.',
+  content_scripts: [{ matches: ['https://rebuilt.frsim.com/*'], js: ['guard.js'], run_at: 'document_start', world: 'MAIN', all_frames: false }],
+  permissions: ['declarativeNetRequest'], host_permissions: ['https://rebuilt.frsim.com/*'],
+  declarative_net_request: { rule_resources: [{ id: 'nix', enabled: true, path: 'rules.json' }] },
+  web_accessible_resources: [{ resources: ['files/*'], matches: ['https://rebuilt.frsim.com/*'] }]
+}, null, 1));
+const build = JSON.parse(fs.readFileSync(path.join(root, 'cache', 'build.json'), 'utf8')).build;
+fs.writeFileSync(path.join(OUT, 'README.txt'), `Built for game build ${build}.\nLoad unpacked in chrome://extensions. Do not submit scores with the modded robot.\nContains only edits to the game's files (no copy of them); the files are downloaded from the site and patched in the browser.\n`);
+console.log('extension in', OUT, '|', rules.length, 'rules | stubs total', (total / 1024).toFixed(0), 'KB | build', build.slice(0, 8));

@@ -138,5 +138,9 @@
    ]
   }
  },
- "hopperWidthScale": 0.92
+ "hopperWidthScale": 0.92,
+ "bumper": {
+  "length": 0.8641,
+  "width": 0.8387
+ }
 }

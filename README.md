@@ -52,19 +52,20 @@ $env:FRC_VISIBLE=1; node tools/frsim-preview.js   # open a Chrome window with NI
 
 The patcher finds game code by anchor text and stops with an error if the game updates and an anchor changes. It is built for one game build at a time.
 
-## Chrome extension (untested)
+## Chrome extension (diff version)
 
-Run `node tools/build-extension.js` to write `mods/extension`, an unpacked Chrome extension that redirects the four game files and the model data to the patched copies. Build the smaller model first with `LITE=1 node tools/robot-build.js "" mods/preview-lite` (22 MB instead of 56 MB, same parts, coarser small hardware). Then load it from chrome://extensions with Developer mode and Load unpacked.
+`node tools/build-diff-extension.js` writes `mods/extension` (load unpacked). The extension does **not** contain the game's code. It carries only our edits (about 28 KB). For each of the five game files it patches, the extension swaps in a small stub. The stub downloads the real file from the site, applies the edits in your browser, and runs it. The build script checks that applying the edits to the original reproduces the patched file exactly.
 
-I could not test it: current Chrome blocks loading extensions from the command line, so the extension has not been run end to end. School-managed Chrome profiles may also block unpacked extensions. The launcher above is the tested way.
+If the site updates and an edit can no longer be found exactly once, the stub runs that file unmodified and logs a warning, so the game still works and NIX is just missing. The model data is the full 56 MB build.
 
+I could not load the extension in a real Chrome profile (current Chrome blocks command-line loading), but the stubs were tested end to end in a local session, including the fallback.
 ### Safety guard
 
 The extension also loads `tools/nix-guard.js` into the page before the game. Once NIX is in use (the setup screen shows Robot 10989, or a match starts with it) the guard blocks every non-GET request except preference saving, `sendBeacon`, WebSocket and WebTransport until the page is reloaded, so a result cannot be sent to the leaderboard. It also hides the NIX card on screens whose text looks like multiplayer or ranked. The blocking was tested in a local session. The multiplayer hiding is a text heuristic and was not tested against the real multiplayer screen. I could not find the exact leaderboard request, so the guard blocks all writes instead.
 
 ### CRX
 
-`mods/extension.crx` and `mods/nix-extension.zip` are build outputs and are not committed. Current Chrome will not install a .crx from disk outside the Web Store or a managed policy, so use the unpacked folder (or the unzipped zip) with Load unpacked.
+`mods/extension.crx` and `mods/nix-extension.zip` are build outputs and are not committed; they are attached to the GitHub release. Current Chrome will not install a .crx from disk outside the Web Store or a managed policy, so use the unpacked folder (or the unzipped zip) with Load unpacked.
 
 ## Layout
 
@@ -74,7 +75,7 @@ The extension also loads `tools/nix-guard.js` into the page before the game. Onc
 - `tools/mod-build.js`, `tools/asset-cache.js`, `tools/rebuilt-session.js` - the patcher, file server and Chrome session driver
 - `tools/robot-build.js` - turns the CAD export into the model data
 - `tools/test-*.js` - checks that launch a match and measure things
-- `tools/build-extension.js`, `tools/build-userscript.js`, `tools/mod-server.js` - experiments with a Chrome extension and a Tampermonkey script. Chrome policies on school accounts and the page's script loading made them unreliable. The launcher above is the supported way.
+- `tools/build-diff-extension.js` (the extension), `tools/build-userscript.js`, `tools/mod-server.js` - the extension builder, plus an old Tampermonkey experiment that does not work (it cannot replace scripts already in the page).
 - `NOTES.md` - longer notes and the steps to port to a new game build
 
 ## What is not in this repo
