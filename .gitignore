@@ -25,3 +25,7 @@ mods/extension.crx
 mods/extension.pem
 mods/nix-extension.zip
 mods/stubs/
+mods/raw-*/
+mods/484-src/
+mods/484/parts.json
+mods/preview-484/

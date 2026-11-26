@@ -1,0 +1,64 @@
+{
+ "_note": "DRAFT for team 484 BRUISER, not wired into the build yet. Base profile: game robot 2056 (Desperate Measures), turret range +-185 deg, bumper width 0.8255 m. Sources: Chief Delphi release post, team484.org, gitlab.com/roboforce/robot2026v2 (read from a local clone, mods/484-src).",
+ "baseTeam": 2056,
+ "number": 484,
+ "name": "Roboforce",
+ "robotName": "Bruiser",
+ "region": "Havertown, PA",
+ "massKg": 47.6,
+ "drive": {
+  "feel": {
+   "maxSpeed": 4.42
+  },
+  "_note": "4.42 m/s = the team code MAX_SPEED (14.5 ft/s). Module spacing in CAD is about 0.53 x 0.46 m vs 2056 0.50 x 0.60 m."
+ },
+ "intake": {
+  "rate": 15,
+  "_note": "4-bar intake; stow 0 deg, compact 31.6 deg, deploy 99.74 deg (IntakeRot.java); roller duty 0.6"
+ },
+ "shooter": {
+  "fireRate": 8,
+  "_note": "2 Kraken flywheel motors (ids 9, 10), adjustable hood, drum + 118-2017-style indexer (mag, swim, kicker)"
+ },
+ "turret": {
+  "rangeDeg": [
+   -180,
+   180
+  ],
+  "gearing": "130:14",
+  "offsetIn": [
+   -6.5,
+   5.5
+  ]
+ },
+ "hopperCapacity": 50,
+ "codeShotTable": {
+  "distanceM": [
+   1.63,
+   2,
+   3,
+   4,
+   5,
+   6,
+   8
+  ],
+  "flywheelRps": [
+   42.42,
+   43,
+   46,
+   51,
+   57,
+   67,
+   94
+  ],
+  "hoodAngle": [
+   0,
+   -2.5,
+   -10,
+   -15,
+   -19,
+   -22.5,
+   -28
+  ]
+ }
+}
