@@ -25,6 +25,7 @@ function meshData(mi) { let m = meshCache.get(mi); if (m) return m; m = g.meshes
     const mt = p.material != null ? g.materials[p.material] : null, c = (mt && mt.pbrMetallicRoughness && mt.pbrMetallicRoughness.baseColorFactor) || [0.6, 0.6, 0.6, 1]; return { pos, idx, color: c.slice(0, 3).map(v => Math.round(v * 255)) }; }); meshCache.set(mi, m); return m; }
 // ---- groups ----
 const groups = new Map(); const grp = (name, extra) => { if (!groups.has(name)) groups.set(name, Object.assign({ name, pos: [], col: [], mat: [], idx: [], nv: 0, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], parts: 0, srcTris: 0 }, extra || {})); return groups.get(name); };
+const LITE = !!process.env.LITE;
 const stats = { hardwareDropped: 0, hardwareTris: 0, parts: 0, srcTris: 0, outTris: 0 };
 function addPart(G, prims, W, style, full, only) {
   if (only) prims = prims.filter(only); if (!prims.length) return;                      // transform, simplify by clustering, append
@@ -32,7 +33,7 @@ function addPart(G, prims, W, style, full, only) {
   const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const o of wp) for (let i = 0; i < o.length; i += 3) for (let a = 0; a < 3; a++) { const v = o[i + a]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; }
   const dm = [b[3] - b[0], b[4] - b[1], b[5] - b[2]], size = Math.max(...dm), thin = Math.min(...dm), cell = Math.max(0.8, Math.min(size / 40, thin * 0.6, size / thin > 5 ? Math.max(0.8, thin * 0.06) : 1e9)); G.parts++;      // long thin parts (tubes, rods) keep their profile
   const partTris = prims.reduce((q, r) => q + r.idx.length / 3, 0);
-  prims.forEach((pr, k) => { const cellP = (full || partTris <= 6000) ? 0.02 : cell; const o = wp[k], map = new Map(), remap = new Int32Array(o.length / 3); let nv = 0; const sums = [];
+  prims.forEach((pr, k) => { const cellP = (full || partTris <= (LITE ? 400 : 6000)) ? 0.02 : (LITE ? Math.max(cell, size / 16) : cell); const o = wp[k], map = new Map(), remap = new Int32Array(o.length / 3); let nv = 0; const sums = [];
     for (let i = 0; i < o.length; i += 3) { const key = Math.floor(o[i] / cellP) + 1e6 * Math.floor(o[i + 1] / cellP) + 1e12 * Math.floor(o[i + 2] / cellP); let id = map.get(key); if (id === undefined) { id = nv++; map.set(key, id); sums.push(0, 0, 0, 0); } remap[i / 3] = id; sums[id * 4] += o[i]; sums[id * 4 + 1] += o[i + 1]; sums[id * 4 + 2] += o[i + 2]; sums[id * 4 + 3]++; }
     const st = style ? style(pr) : [0, pr.color]; const base = G.nv; for (let v = 0; v < nv; v++) { const c = sums[v * 4 + 3], x = sums[v * 4] / c, y = sums[v * 4 + 1] / c, z = sums[v * 4 + 2] / c; G.pos.push(x, y, z); G.col.push(st[1][0], st[1][1], st[1][2]); G.mat.push(st[0]); for (let a = 0; a < 3; a++) { const val = [x, y, z][a]; if (val < G.box[a]) G.box[a] = val; if (val > G.box[a + 3]) G.box[a + 3] = val; } }
     G.nv += nv; stats.srcTris += pr.idx.length / 3; G.srcTris += pr.idx.length / 3;

@@ -9,7 +9,7 @@ const rules = []; let id = 1;
 const add = (urlFilter, file) => rules.push({ id: id++, priority: 1, action: { type: 'redirect', redirect: { extensionPath: '/files/' + file } }, condition: { urlFilter, resourceTypes: ['script', 'xmlhttprequest', 'other'], requestDomains: ['rebuilt.frsim.com'] } });
 const pd = path.join(root, 'mods', 'patched');
 for (const f of fs.readdirSync(pd)) { fs.copyFileSync(path.join(pd, f), path.join(out, 'files', f)); add('||rebuilt.frsim.com/_next/static/chunks/' + f, f); }
-for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', 'preview', f), path.join(out, 'files', f)); add('||rebuilt.frsim.com/__nix/' + f, f); }
+for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', fs.existsSync(path.join(root, 'mods', 'preview-lite', f)) ? 'preview-lite' : 'preview', f), path.join(out, 'files', f)); add('||rebuilt.frsim.com/__nix/' + f, f); }
 fs.writeFileSync(path.join(out, 'rules.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({
   manifest_version: 3, name: 'NIX 10989 robot mod for REBUILT sim', version: '0.1.0',

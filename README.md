@@ -52,6 +52,12 @@ $env:FRC_VISIBLE=1; node tools/frsim-preview.js   # open a Chrome window with NI
 
 The patcher finds game code by anchor text and stops with an error if the game updates and an anchor changes. It is built for one game build at a time.
 
+## Chrome extension (untested)
+
+extension in C:coding-projectrc-bot-fullebuilt-botmodsextension 7 rules, build b2b1aba4 writes , an unpacked Chrome extension that redirects the four game files and the model data to the patched copies. Build the smaller model first with  (22 MB instead of 56 MB, same parts, coarser small hardware). Then load it from chrome://extensions with Developer mode and Load unpacked.
+
+I could not test it: current Chrome blocks loading extensions from the command line, so the extension has not been run end to end. School-managed Chrome profiles may also block unpacked extensions. The launcher above is the tested way.
+
 ## Layout
 
 - `mods/robot-overrides.json` - every NIX number, the main file to edit

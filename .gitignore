@@ -20,3 +20,4 @@ shots/
 results/
 *.log
 node_modules/
+mods/preview-lite/
