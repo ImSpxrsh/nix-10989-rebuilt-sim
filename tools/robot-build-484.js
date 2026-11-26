@@ -52,6 +52,8 @@ function classify(path, name, bx) {
       if (/Solid Urethane/.test(name)) return spin('shooter_urethane');
       if (/Flywheel|flywheel/.test(name)) return spin('shooter_wheel');
       if (/Sushi Roller/.test(name)) return spin('hood_roller');
+      if (/^Static Side|Kraken|Pinion|Motor Spacer|Climber/.test(name)) return 'turret';
+      if ((bx[2] + bx[5]) / 2 >= 540) return 'hood';                       // everything up in the hood region (roller shafts, pulleys, belt) moves with the hood
       return 'turret'; }
     return bx[2] >= 370 ? 'turret' : 'body'; }
   if (/^Intake assembly/.test(top)) {
