@@ -43,7 +43,7 @@ fs.writeFileSync(path.join(OUT, ROSTER), s);
 // distance rules for 10989: accuracy falls off linearly from range.fromM to range.maxM (extra random turn wobble + occasional dropped trigger), and beyond maxM the shooter cannot fire
 function nixRange(t) {
   const R = spec.range || { fromM: 3, maxM: 4, hubX: 4.24 };
-  const helper = 'globalThis.__nixShot=function(e,k){if(!e||e.team!==10989)return 0;var hx=(e.alliance=="blue"?-1:1)*' + R.hubX + ',d=Math.hypot(e.pos[0]-hx,e.pos[2]);globalThis.__nixDist=d;var u=Math.min(1,Math.max(0,(d-' + R.fromM + ')/(' + R.maxM + '-' + R.fromM + ')));return u};';
+  const helper = 'globalThis.__nixShot=function(e,k){if(!e||e.team!==10989)return 0;globalThis.__nixActive=true;var hx=(e.alliance=="blue"?-1:1)*' + R.hubX + ',d=Math.hypot(e.pos[0]-hx,e.pos[2]);globalThis.__nixDist=d;var u=Math.min(1,Math.max(0,(d-' + R.fromM + ')/(' + R.maxM + '-' + R.fromM + ')));return u};';
   const f1 = 'turn:s,intake:m,score:w,', f2 = '{input:{x:n,y:a,';
   if (t.split('{input:{x:n,y:a,turn:s,intake:m,score:w,').length !== 2) throw new Error('range patch: input anchor not unique');
   t = t.replace('{input:{x:n,y:a,turn:s,intake:m,score:w,', () => '{input:{x:n,y:a,turn:s,intake:m,score:w&&!(performance.now()%600/600>1-.6*globalThis.__nixShot(e,"u")),');

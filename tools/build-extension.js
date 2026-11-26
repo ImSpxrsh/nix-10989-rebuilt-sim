@@ -10,11 +10,12 @@ const add = (urlFilter, file) => rules.push({ id: id++, priority: 1, action: { t
 const pd = path.join(root, 'mods', 'patched');
 for (const f of fs.readdirSync(pd)) { fs.copyFileSync(path.join(pd, f), path.join(out, 'files', f)); add('||rebuilt.frsim.com/_next/static/chunks/' + f, f); }
 for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', fs.existsSync(path.join(root, 'mods', 'preview-lite', f)) ? 'preview-lite' : 'preview', f), path.join(out, 'files', f)); add('||rebuilt.frsim.com/__nix/' + f, f); }
+fs.copyFileSync(path.join(__dirname, 'nix-guard.js'), path.join(out, 'guard.js'));
 fs.writeFileSync(path.join(out, 'rules.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({
   manifest_version: 3, name: 'NIX 10989 robot mod for REBUILT sim', version: '0.1.0',
   description: 'Adds team 10989 NIX (Phoenix) as a selectable robot by swapping the game chunks for patched copies. Built for ONE game build; does nothing useful if the site updates.',
-  permissions: ['declarativeNetRequest'], host_permissions: ['https://rebuilt.frsim.com/*'],
+  content_scripts: [{ matches: ['https://rebuilt.frsim.com/*'], js: ['guard.js'], run_at: 'document_start', world: 'MAIN', all_frames: false }], permissions: ['declarativeNetRequest'], host_permissions: ['https://rebuilt.frsim.com/*'],
   declarative_net_request: { rule_resources: [{ id: 'nix', enabled: true, path: 'rules.json' }] },
   web_accessible_resources: [{ resources: ['files/*'], matches: ['https://rebuilt.frsim.com/*'] }]
 }, null, 1));

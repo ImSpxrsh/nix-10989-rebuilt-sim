@@ -58,6 +58,14 @@ Run `node tools/build-extension.js` to write `mods/extension`, an unpacked Chrom
 
 I could not test it: current Chrome blocks loading extensions from the command line, so the extension has not been run end to end. School-managed Chrome profiles may also block unpacked extensions. The launcher above is the tested way.
 
+### Safety guard
+
+The extension also loads `tools/nix-guard.js` into the page before the game. Once NIX is in use (the setup screen shows Robot 10989, or a match starts with it) the guard blocks every non-GET request except preference saving, `sendBeacon`, WebSocket and WebTransport until the page is reloaded, so a result cannot be sent to the leaderboard. It also hides the NIX card on screens whose text looks like multiplayer or ranked. The blocking was tested in a local session. The multiplayer hiding is a text heuristic and was not tested against the real multiplayer screen. I could not find the exact leaderboard request, so the guard blocks all writes instead.
+
+### CRX
+
+`mods/extension.crx` and `mods/nix-extension.zip` are build outputs and are not committed. Current Chrome will not install a .crx from disk outside the Web Store or a managed policy, so use the unpacked folder (or the unzipped zip) with Load unpacked.
+
 ## Layout
 
 - `mods/robot-overrides.json` - every NIX number, the main file to edit
