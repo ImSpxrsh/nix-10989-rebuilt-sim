@@ -17,14 +17,8 @@
   "_note": "4-bar intake; stow 0 deg, compact 31.6 deg, deploy 99.74 deg (IntakeRot.java); roller duty 0.6"
  },
  "shooter": {
-  "fireRate": 6.4,
-  "_note": "2 Kraken flywheel motors (ids 9, 10), adjustable hood, drum + 118-2017-style indexer (mag, swim, kicker)",
-  "spread": {
-   "pitchDeg": 0.98,
-   "yawDeg": 0.98,
-   "speedPct": 1.96,
-   "_note": "PLACEHOLDER. 1690 KEPLER has zero spread (0/0/0), so 40% worse than 1690 is still zero. This is 1.4x the roster mid-value 0.7/0.7/1.4. Waiting on the real intent."
-  }
+  "fireRate": 8,
+  "_note": "2 Kraken flywheel motors (ids 9, 10), adjustable hood, drum + 118-2017-style indexer (mag, swim, kicker)"
  },
  "turret": {
   "rangeDeg": [

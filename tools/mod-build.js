@@ -40,7 +40,7 @@ const custom484 = `;en.push((()=>{let b=en.find(e=>e.number===2056),o=${JSON.str
   `drive:{...b.drive,modules:[[G.modules[3].steer[0],G.modules[1].steer[2]],[G.modules[3].steer[0],-G.modules[1].steer[2]],[-G.modules[3].steer[0],G.modules[1].steer[2]],[-G.modules[3].steer[0],-G.modules[1].steer[2]]],maxSpeed:o.drive.feel.maxSpeed,feel:{...b.drive.feel,maxSpeed:o.drive.feel.maxSpeed}},` +
   `intake:{...b.intake,rate:o.intake.rate},feed:{...b.feed,lanes:[T[2]],places:b.feed.places.map(p=>[p[0]+T[0]-.13335,p[1],-p[2]])},` +
   `hopper:{...b.hopper,capacity:o.hopperCapacity,safeSpot:[b.hopper.safeSpot[0],b.hopper.safeSpot[1],-b.hopper.safeSpot[2]],net:{...b.hopper.net,covers:b.hopper.net.covers.map((c,k)=>k===0?{...c,circle:[T[0],T[2],c.circle[2]]}:(c.z?{...c,z:[-c.z[1],-c.z[0]]}:c))}},` +
-  `shooter:{...b.shooter,axis:[A[0],A[1]],fireRate:o.shooter.fireRate,spread:{pitchDeg:o.shooter.spread.pitchDeg,yawDeg:o.shooter.spread.yawDeg,speedPct:o.shooter.spread.speedPct},turret:{...b.shooter.turret,pivot:[T[0],T[2]],range:[-Math.PI,Math.PI]}}};})());`;
+  `shooter:{...b.shooter,axis:[A[0],A[1]],fireRate:o.shooter.fireRate,turret:{...b.shooter.turret,pivot:[T[0],T[2]],range:[-Math.PI,Math.PI]}}};})());`;
 patch(tail, tail + custom + ';' + custom484, 'custom robots 10989 and 484');
 fs.writeFileSync(path.join(OUT, ROSTER), s);
 // the spec panel (chunk 0rqolpxmcn8e6.js): shoot-on-move is derived from the AI brain; show the robot's own number for 10989

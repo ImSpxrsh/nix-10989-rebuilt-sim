@@ -134,7 +134,7 @@ const gm = (() => {
   // rotation about the vertical (game y) that sends the exit direction to +x (the base robot shoots out of its back at turret angle 0)
   const exitG = [eg[0], eg[2]]; const ang = Math.atan2(exitG[1], exitG[0]);                               // angle of the exit direction in the x-z plane
   // rotation by theta about y maps (x,z) -> (x cos + z sin, -x sin + z cos); we need it to send (cos a, sin a) to (1, 0): theta = a
-  const theta = ang;
+  const theta = ang + Math.PI;                                                                           // flipped 180 degrees: the model's ball exit must point the way the game's turret shoots
   const rot = (p, c) => { const dx = p[0] - c[0], dz = p[2] - c[2], co = Math.cos(theta), si = Math.sin(theta); return [c[0] + dx * co + dz * si, p[1], c[2] - dx * si + dz * co]; };
   const axG = M(ac), axR = rot(axG, tp);
   out.turret.alignDeg = r(theta * 180 / Math.PI, 3); out.turret.exitCad = rv(e, 4);
