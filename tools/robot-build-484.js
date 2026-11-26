@@ -84,7 +84,9 @@ walk(g.scenes[g.scene || 0].nodes[0], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0,
 // stable order so spinner numbering is repeatable: by position
 kept.sort((a, b) => a.bx[0] - b.bx[0] || a.bx[1] - b.bx[1] || a.bx[2] - b.bx[2]);
 const where = {}; if (process.env.SPINNAMES) { const by = {}; for (const p of kept) { const gn = classify(p.path, p.nm, p.bx); if (/^(shooter|hood_roller|bed_pulley|kicker|agitator|intake_roller)/.test(gn)) (by[gn] = by[gn] || []).push(p.nm); } console.log(JSON.stringify(by, null, 1)); } if (process.env.BELTS) for (const p of kept) if (/belt|t flywheel/i.test(p.nm)) console.log("belt", JSON.stringify(p.nm), "->", classify(p.path, p.nm, p.bx));
-for (const p of kept) { const gname = classify(p.path, p.nm, p.bx); where[gname] = (where[gname] || 0) + 1; const pr = meshData(p.mi); const glass = gname === 'glass'; partNames.push((p.path[2] ? p.path[2] + " > " : "") + p.nm); addPart(grp(gname), pr, p.W, glass ? 1 : 0, partNames.length - 1); }
+const FORCE = { 181: "hood", 81: "hood", 277: "turret" };                    // user corrections by part id (the id shown in the viewer)
+let pi = -1;
+for (const p of kept) { pi++; const gname = FORCE[pi] || classify(p.path, p.nm, p.bx); where[gname] = (where[gname] || 0) + 1; const pr = meshData(p.mi); const glass = gname === 'glass'; partNames.push((p.path[2] ? p.path[2] + " > " : "") + p.nm); addPart(grp(gname), pr, p.W, glass ? 1 : 0, partNames.length - 1); }
 // ---- axes: principal axes of each spinner / swerve group from its vertices ----
 function pca(G) { const n = G.nv; let cx = 0, cy = 0, cz = 0; for (let i = 0; i < n; i++) { cx += G.pos[3 * i]; cy += G.pos[3 * i + 1]; cz += G.pos[3 * i + 2]; } cx /= n; cy /= n; cz /= n;
   const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let i = 0; i < n; i++) { const d = [G.pos[3 * i] - cx, G.pos[3 * i + 1] - cy, G.pos[3 * i + 2] - cz]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a][b] += d[a] * d[b]; }
