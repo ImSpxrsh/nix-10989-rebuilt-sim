@@ -25,16 +25,17 @@ function accessor(ai) { const a = g.accessors[ai], bv = g.bufferViews[a.bufferVi
 const meshCache = new Map();
 function meshData(mi) { let m = meshCache.get(mi); if (m) return m; m = g.meshes[mi].primitives.map(p => { const pos = accessor(p.attributes.POSITION), idx = p.indices != null ? accessor(p.indices) : Uint32Array.from({ length: pos.length / 3 }, (_, i) => i);
     const mt = p.material != null ? g.materials[p.material] : null, c = (mt && mt.pbrMetallicRoughness && mt.pbrMetallicRoughness.baseColorFactor) || [0.6, 0.6, 0.6, 1]; return { pos, idx, color: c.slice(0, 3).map(v => Math.round(v * 255)), alpha: c[3] }; }); meshCache.set(mi, m); return m; }
-const groups = new Map(); const grp = name => { if (!groups.has(name)) groups.set(name, { name, pos: [], col: [], mat: [], idx: [], nv: 0, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], parts: 0 }); return groups.get(name); };
+const groups = new Map(); const grp = name => { if (!groups.has(name)) groups.set(name, { name, pos: [], col: [], mat: [], pid: [], idx: [], nv: 0, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], parts: 0 }); return groups.get(name); };
 const stats = { hw: 0, parts: 0, src: 0, out: 0 };
-function addPart(G, prims, W, matCode) {
+const partNames = [];
+function addPart(G, prims, W, matCode, pid) {
   const wp = prims.map(pr => { const p = pr.pos, o = new Float32Array(p.length); for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; o[i] = (W[0] * x + W[4] * y + W[8] * z + W[12]) * 1000; o[i + 1] = (W[1] * x + W[5] * y + W[9] * z + W[13]) * 1000; o[i + 2] = (W[2] * x + W[6] * y + W[10] * z + W[14]) * 1000; } return o; });
   const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const o of wp) for (let i = 0; i < o.length; i += 3) for (let a = 0; a < 3; a++) { const v = o[i + a]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; }
   const dm = [b[3] - b[0], b[4] - b[1], b[5] - b[2]], size = Math.max(...dm), thin = Math.min(...dm), cell = Math.max(0.8, Math.min(size / 40, thin * 0.6, size / thin > 5 ? Math.max(0.8, thin * 0.06) : 1e9)); G.parts++; stats.parts++;
   const partTris = prims.reduce((q, r) => q + r.idx.length / 3, 0);
   prims.forEach((pr, k) => { const cellP = partTris <= 6000 ? 0.02 : cell; const o = wp[k], map = new Map(), remap = new Int32Array(o.length / 3); let nv = 0; const sums = [];
     for (let i = 0; i < o.length; i += 3) { const key = Math.floor(o[i] / cellP) + 1e6 * Math.floor(o[i + 1] / cellP) + 1e12 * Math.floor(o[i + 2] / cellP); let id = map.get(key); if (id === undefined) { id = nv++; map.set(key, id); sums.push(0, 0, 0, 0); } remap[i / 3] = id; sums[id * 4] += o[i]; sums[id * 4 + 1] += o[i + 1]; sums[id * 4 + 2] += o[i + 2]; sums[id * 4 + 3]++; }
-    const base = G.nv; for (let v = 0; v < nv; v++) { const c = sums[v * 4 + 3], x = sums[v * 4] / c, y = sums[v * 4 + 1] / c, z = sums[v * 4 + 2] / c; G.pos.push(x, y, z); G.col.push(pr.color[0], pr.color[1], pr.color[2]); G.mat.push(matCode); for (let a = 0; a < 3; a++) { const val = [x, y, z][a]; if (val < G.box[a]) G.box[a] = val; if (val > G.box[a + 3]) G.box[a + 3] = val; } }
+    const base = G.nv; for (let v = 0; v < nv; v++) { const c = sums[v * 4 + 3], x = sums[v * 4] / c, y = sums[v * 4 + 1] / c, z = sums[v * 4 + 2] / c; G.pos.push(x, y, z); G.col.push(pr.color[0], pr.color[1], pr.color[2]); G.mat.push(matCode); G.pid.push(pid); for (let a = 0; a < 3; a++) { const val = [x, y, z][a]; if (val < G.box[a]) G.box[a] = val; if (val > G.box[a + 3]) G.box[a + 3] = val; } }
     G.nv += nv; stats.src += pr.idx.length / 3;
     for (let i = 0; i < pr.idx.length; i += 3) { const a = remap[pr.idx[i]], c1 = remap[pr.idx[i + 1]], d = remap[pr.idx[i + 2]]; if (a !== c1 && c1 !== d && a !== d) { G.idx.push(base + a, base + c1, base + d); stats.out++; } } });
 }
@@ -83,7 +84,7 @@ walk(g.scenes[g.scene || 0].nodes[0], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0,
 // stable order so spinner numbering is repeatable: by position
 kept.sort((a, b) => a.bx[0] - b.bx[0] || a.bx[1] - b.bx[1] || a.bx[2] - b.bx[2]);
 const where = {}; if (process.env.BELTS) for (const p of kept) if (/belt|t flywheel/i.test(p.nm)) console.log("belt", JSON.stringify(p.nm), "->", classify(p.path, p.nm, p.bx));
-for (const p of kept) { const gname = classify(p.path, p.nm, p.bx); where[gname] = (where[gname] || 0) + 1; const pr = meshData(p.mi); const glass = gname === 'glass'; addPart(grp(gname), pr, p.W, glass ? 1 : 0); }
+for (const p of kept) { const gname = classify(p.path, p.nm, p.bx); where[gname] = (where[gname] || 0) + 1; const pr = meshData(p.mi); const glass = gname === 'glass'; partNames.push((p.path[2] ? p.path[2] + " > " : "") + p.nm); addPart(grp(gname), pr, p.W, glass ? 1 : 0, partNames.length - 1); }
 // ---- axes: principal axes of each spinner / swerve group from its vertices ----
 function pca(G) { const n = G.nv; let cx = 0, cy = 0, cz = 0; for (let i = 0; i < n; i++) { cx += G.pos[3 * i]; cy += G.pos[3 * i + 1]; cz += G.pos[3 * i + 2]; } cx /= n; cy /= n; cz /= n;
   const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let i = 0; i < n; i++) { const d = [G.pos[3 * i] - cx, G.pos[3 * i + 1] - cy, G.pos[3 * i + 2] - cz]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a][b] += d[a] * d[b]; }
@@ -98,13 +99,23 @@ let hoodPivot = null;
 { const ws = [...groups.values()].filter(G => /^shooter_urethane/.test(G.name)).map(G => pca(G));
   if (ws.length) { const c = [0, 1, 2].map(i => ws.reduce((q, w) => q + w.centre[i], 0) / ws.length), ref = ws[0].thin; let ax = [0, 0, 0]; for (const w of ws) { const sgn = (w.thin[0] * ref[0] + w.thin[1] * ref[1] + w.thin[2] * ref[2]) < 0 ? -1 : 1; for (let i = 0; i < 3; i++) ax[i] += sgn * w.thin[i]; } const L = Math.hypot(...ax); ax = ax.map(v => +(v / L).toFixed(4));
     hoodPivot = { centre: c.map(v => +v.toFixed(1)), axis: ax, wheels: ws.map(w => w.centre), note: 'midpoint and common axis of the two 3-inch urethane wheels (the shooter axle)' }; console.log('hood pivot (shooter axle):', JSON.stringify(hoodPivot)); } }
-const spinners = {}; for (const G of groups.values()) if (/^(shooter_wheel|shooter_urethane|hood_roller|intake_roller|agitator_wheel|kicker_wheel|bed_pulley|swerve\d_wheel)/.test(G.name)) spinners[G.name] = pca(G);
+
+function bestAxis(G, forced) { const pc = pca(G), n = pc.thin, u = pc.long, mid = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]]; const cands = forced ? [forced] : [n, mid, u]; let best = null;
+  for (const ax of cands) { const a1 = Math.abs(ax[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]; let e1 = [ax[1] * a1[2] - ax[2] * a1[1], ax[2] * a1[0] - ax[0] * a1[2], ax[0] * a1[1] - ax[1] * a1[0]]; const l1 = Math.hypot(...e1); e1 = e1.map(v => v / l1); const e2 = [ax[1] * e1[2] - ax[2] * e1[1], ax[2] * e1[0] - ax[0] * e1[2], ax[0] * e1[1] - ax[1] * e1[0]];
+    const q = [], c0 = pc.centre; let along = 0; for (let i = 0; i < G.nv; i++) { const d = [G.pos[3 * i] - c0[0], G.pos[3 * i + 1] - c0[1], G.pos[3 * i + 2] - c0[2]]; q.push([d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2], d[0] * e2[0] + d[1] * e2[1] + d[2] * e2[2]]); along += d[0] * ax[0] + d[1] * ax[1] + d[2] * ax[2]; } along /= G.nv;
+    let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, sz = 0, sxz = 0, syz = 0, N = q.length; for (const [x, y] of q) { const z = x * x + y * y; sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; sz += z; sxz += x * z; syz += y * z; }
+    const det = (a, b, c, d, e, f, g, h, i) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g), D = det(sxx, sxy, sx, sxy, syy, sy, sx, sy, N); if (!isFinite(D) || Math.abs(D) < 1e-9) continue;
+    const A = det(sxz, sxy, sx, syz, syy, sy, sz, sy, N) / D / 2, B2 = det(sxx, sxz, sx, sxy, syz, sy, sx, sz, N) / D / 2, r = Math.sqrt(Math.max(1e-9, det(sxx, sxy, sz, sxy, syy, syz, sx, sy, sz) / D + A * A + B2 * B2));
+    let v = 0; for (const [x, y] of q) { const dd = Math.hypot(x - A, y - B2); v += (dd - r) * (dd - r); } const score = Math.sqrt(v / N) / r;
+    if (!best || score < best.score) best = { score, axis: ax, centre: [c0[0] + along * ax[0] + A * e1[0] + B2 * e2[0], c0[1] + along * ax[1] + A * e1[1] + B2 * e2[1], c0[2] + along * ax[2] + A * e1[2] + B2 * e2[2]], radius: r }; }
+  return best || { score: 1, axis: n, centre: pc.centre, radius: 0 }; }
+const spinners = {}; for (const G of groups.values()) if (/^(shooter_wheel|shooter_urethane|hood_roller|intake_roller|agitator_wheel|kicker_wheel|bed_pulley|swerve\d_wheel)/.test(G.name)) { const pc = pca(G), ba = bestAxis(G, /^(shooter_wheel|hood_roller)/.test(G.name) && hoodPivot ? hoodPivot.axis : null); spinners[G.name] = { centre: ba.centre.map(v => +v.toFixed(1)), axis: ba.axis.map(v => +v.toFixed(4)), radiusMm: +ba.radius.toFixed(1), fit: +ba.score.toFixed(3), thin: pc.thin, long: pc.long }; }
 const swerve = {}; for (const G of groups.values()) { const m = /^swerve(\d)_steer$/.exec(G.name); if (m) { const wg = groups.get('swerve' + m[1] + '_wheel'); swerve[m[1]] = { steerCentre: pca(G).centre, wheel: wg ? pca(wg) : null }; } }
 console.log(`built in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${stats.parts} parts kept, ${stats.hw} hardware parts dropped, ${(stats.src / 1e6).toFixed(2)} M source tris -> ${(stats.out / 1e3).toFixed(0)} k`);
 // ---- write ----
-const meta = { hoodPivot, units: 'mm', frame: '+y front (intake side), +x right, +z up, floor z=0, origin at robot centre (CAD frame of V2 Assembly.glb)', spinners, swerve, groups: [] }; const chunks = []; let off = 0;
+const meta = { partNames, hoodPivot, units: 'mm', frame: '+y front (intake side), +x right, +z up, floor z=0, origin at robot centre (CAD frame of V2 Assembly.glb)', spinners, swerve, groups: [] }; const chunks = []; let off = 0;
 for (const G of groups.values()) { const pos = Float32Array.from(G.pos), col = Uint8Array.from(G.col), mat = Uint8Array.from(G.mat), idx = Uint32Array.from(G.idx); const pad = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength); const p = (4 - b.length % 4) % 4; return p ? Buffer.concat([b, Buffer.alloc(p)]) : b; };
-  const bp = pad(pos), bc = pad(col), bm = pad(mat), bi = pad(idx); meta.groups.push({ name: G.name, vertices: G.nv, triangles: idx.length / 3, parts: G.parts, box: G.box.map(v => +v.toFixed(1)), pos: off, col: off + bp.length, mat: off + bp.length + bc.length, idx: off + bp.length + bc.length + bm.length }); chunks.push(bp, bc, bm, bi); off += bp.length + bc.length + bm.length + bi.length; }
+  const bp = pad(pos), bc = pad(col), bm = pad(mat), bi = pad(idx), bpid = pad(Uint16Array.from(G.pid)); meta.groups.push({ name: G.name, vertices: G.nv, triangles: idx.length / 3, parts: G.parts, box: G.box.map(v => +v.toFixed(1)), pos: off, col: off + bp.length, mat: off + bp.length + bc.length, idx: off + bp.length + bc.length + bm.length, pid: off + bp.length + bc.length + bm.length + bi.length }); chunks.push(bp, bc, bm, bi, bpid); off += bp.length + bc.length + bm.length + bi.length + bpid.length; }
 fs.writeFileSync(path.join(OUT, 'robot.bin'), Buffer.concat(chunks)); fs.writeFileSync(path.join(OUT, 'robot.json'), JSON.stringify(meta));
 console.log(`wrote ${OUT}\\robot.bin ${(off / 1e6).toFixed(1)} MB`);
 for (const G of meta.groups.sort((a, b) => b.triangles - a.triangles)) console.log('  ', G.name.padEnd(20), String(G.triangles).padStart(8), 'tris', String(G.parts).padStart(5), 'parts');
