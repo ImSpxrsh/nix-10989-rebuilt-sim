@@ -1,8 +1,8 @@
 {
  "_comment": "Numbers for the custom robot (team 10989, NIX). Everything not listed is 2910's. Drive feel is team 6329's (Roman II). The game shows intake.rate and shooter.fireRate directly in balls per second (bps) on its spec panel, so these are the user's targets: intake 10, shoot 12. driveRatio 5.1545 is BLAST Phoenix's kDriveGearRatio (TunerConstants.java); the game's push = min(4*stallTorque/stallCurrent*60*driveRatio*0.9/wheelRadius, mass*g*wheelMu). Limits from BLAST Phoenix (TunerConstants.java / ShooterSubsystem.java): drive supply 70 A (stator 120 A = kSlipCurrent), steer stator 60 A, kSteerGearRatio 12.1, kDriveGearRatio 5.1545, shooter 2 motors with stator and supply 70 A. From viratScaffold: arm Motion Magic 1.5 rot/s & 12 rot/s^2 over 0.925 rot (mapped to 130 deg), hood travel 27.5 deg at 3 rps / 18 rps^2 (770 sensor-deg per 26 deg), roller 38 RPS x 1.125 in, shoot drive scale 0.3. shootLimit.speed 25 = 30% of this robot's 4.3 m/s (the game scales the input against its own 5.1 m/s base: 25% x 5.1 = 1.28 m/s). hopperCapacity 600: effectively no intake limit (the hopper overflows over the top).",
- "name": "NIX",
- "robotName": "NIX",
- "region": "Keystone",
+ "name": "BLAST Robotics",
+ "robotName": "Phoenix",
+ "region": "Berwyn, PA",
  "colors": {
   "primary": "#17181b",
   "secondary": "#fbbf24",

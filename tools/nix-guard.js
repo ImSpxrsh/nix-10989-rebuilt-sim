@@ -24,7 +24,7 @@
     const other = /\b(multiplayer|ranked|room code|join a room|lobby)\b/i.test(t) && !/single\s*player/i.test(t);
     if (!document.body) return;
     for (const el of document.querySelectorAll('button,[role=button],a,div,li')) {
-      const x = el.innerText || ''; if (x.length > 160 || !/\b10989\b/.test(x) || !/NIX/.test(x)) continue;
+      const x = el.innerText || ''; if (x.length > 160 || !/\b10989\b/.test(x) || !/(NIX|Phoenix|BLAST)/.test(x)) continue;
       const hide = other;
       if (el.dataset.nixHidden !== (hide ? '1' : '0')) { el.dataset.nixHidden = hide ? '1' : '0'; el.style.display = hide ? 'none' : ''; }
     }

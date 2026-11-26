@@ -2,7 +2,7 @@
 // Pick the custom robot in the patched game, start a match and drive: which robot is it, and how fast does it go?   node tools/test-custom.js [teamText=NIX]
 const { launch } = require('./rebuilt-session'), CLOCK = require('./clock-hook'), STATE = require('./state-hook');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const WANT = process.argv[2] || 'NIX', NUM = process.argv[3] || '10989';
+const WANT = process.argv[2] || 'BLAST', NUM = process.argv[3] || '10989';
 (async () => {
   const s = await launch({ size: '1100,760', hook: [CLOCK, STATE].join(';\n') });
   try {
