@@ -31,9 +31,9 @@ const partNames = [];
 function addPart(G, prims, W, matCode, pid) {
   const wp = prims.map(pr => { const p = pr.pos, o = new Float32Array(p.length); for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; o[i] = (W[0] * x + W[4] * y + W[8] * z + W[12]) * 1000; o[i + 1] = (W[1] * x + W[5] * y + W[9] * z + W[13]) * 1000; o[i + 2] = (W[2] * x + W[6] * y + W[10] * z + W[14]) * 1000; } return o; });
   const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const o of wp) for (let i = 0; i < o.length; i += 3) for (let a = 0; a < 3; a++) { const v = o[i + a]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; }
-  const dm = [b[3] - b[0], b[4] - b[1], b[5] - b[2]], size = Math.max(...dm), thin = Math.min(...dm), cell = Math.max(0.8, Math.min(size / 40, thin * 0.6, size / thin > 5 ? Math.max(0.8, thin * 0.06) : 1e9)); G.parts++; stats.parts++;
+  const dm = [b[3] - b[0], b[4] - b[1], b[5] - b[2]], size = Math.max(...dm), thin = Math.min(...dm), cell = Math.max(0.6, Math.min(size / 55, thin * 0.6, size / thin > 5 ? Math.max(0.6, thin * 0.05) : 1e9)); G.parts++; stats.parts++;
   const partTris = prims.reduce((q, r) => q + r.idx.length / 3, 0);
-  prims.forEach((pr, k) => { const cellP = partTris <= 6000 ? 0.02 : cell; const o = wp[k], map = new Map(), remap = new Int32Array(o.length / 3); let nv = 0; const sums = [];
+  prims.forEach((pr, k) => { const cellP = partTris <= 9000 ? 0.02 : cell; const o = wp[k], map = new Map(), remap = new Int32Array(o.length / 3); let nv = 0; const sums = [];
     for (let i = 0; i < o.length; i += 3) { const key = Math.floor(o[i] / cellP) + 1e6 * Math.floor(o[i + 1] / cellP) + 1e12 * Math.floor(o[i + 2] / cellP); let id = map.get(key); if (id === undefined) { id = nv++; map.set(key, id); sums.push(0, 0, 0, 0); } remap[i / 3] = id; sums[id * 4] += o[i]; sums[id * 4 + 1] += o[i + 1]; sums[id * 4 + 2] += o[i + 2]; sums[id * 4 + 3]++; }
     const base = G.nv; for (let v = 0; v < nv; v++) { const c = sums[v * 4 + 3], x = sums[v * 4] / c, y = sums[v * 4 + 1] / c, z = sums[v * 4 + 2] / c; G.pos.push(x, y, z); G.col.push(pr.color[0], pr.color[1], pr.color[2]); G.mat.push(matCode); G.pid.push(pid); for (let a = 0; a < 3; a++) { const val = [x, y, z][a]; if (val < G.box[a]) G.box[a] = val; if (val > G.box[a + 3]) G.box[a + 3] = val; } }
     G.nv += nv; stats.src += pr.idx.length / 3;
@@ -83,7 +83,7 @@ const t0 = Date.now();
 walk(g.scenes[g.scene || 0].nodes[0], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], []);
 // stable order so spinner numbering is repeatable: by position
 kept.sort((a, b) => a.bx[0] - b.bx[0] || a.bx[1] - b.bx[1] || a.bx[2] - b.bx[2]);
-const where = {}; if (process.env.BELTS) for (const p of kept) if (/belt|t flywheel/i.test(p.nm)) console.log("belt", JSON.stringify(p.nm), "->", classify(p.path, p.nm, p.bx));
+const where = {}; if (process.env.SPINNAMES) { const by = {}; for (const p of kept) { const gn = classify(p.path, p.nm, p.bx); if (/^(shooter|hood_roller|bed_pulley|kicker|agitator|intake_roller)/.test(gn)) (by[gn] = by[gn] || []).push(p.nm); } console.log(JSON.stringify(by, null, 1)); } if (process.env.BELTS) for (const p of kept) if (/belt|t flywheel/i.test(p.nm)) console.log("belt", JSON.stringify(p.nm), "->", classify(p.path, p.nm, p.bx));
 for (const p of kept) { const gname = classify(p.path, p.nm, p.bx); where[gname] = (where[gname] || 0) + 1; const pr = meshData(p.mi); const glass = gname === 'glass'; partNames.push((p.path[2] ? p.path[2] + " > " : "") + p.nm); addPart(grp(gname), pr, p.W, glass ? 1 : 0, partNames.length - 1); }
 // ---- axes: principal axes of each spinner / swerve group from its vertices ----
 function pca(G) { const n = G.nv; let cx = 0, cy = 0, cz = 0; for (let i = 0; i < n; i++) { cx += G.pos[3 * i]; cy += G.pos[3 * i + 1]; cz += G.pos[3 * i + 2]; } cx /= n; cy /= n; cz /= n;
