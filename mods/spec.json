@@ -1,0 +1,24 @@
+{
+  "_comment": "Game specs for the custom robot (team 10989), as given by the user, next to the game's own reference numbers. NOT yet wired into the sim: the mapping from the game's 'rate' / 'fireRate' units to real fuel per second has to be measured (run 2910 and 6329 and count) before these are converted.",
+  "user": {
+    "intakeFuelPerSecond": 10,
+    "shootFuelPerSecond": 12,
+    "shootReliability": "a little unreliable (user: 'a little unreliably')",
+    "shootOnTheMoveAccuracy": 0.10,
+    "weightLb": 110,
+    "weightKg": 49.9,
+    "speedAndAccel": "like team 6329 (The Bucks' Wrath, Roman II)"
+  },
+  "gameReference": {
+    "6329": { "drive.feel": { "maxSpeed": 4.3, "turnRate": 9, "accel": 8 }, "intake.rate": 40, "feed.rate": 67, "shooter.fireRate": 23, "hopper.capacity": 70, "chassisMassKg": 68.04 },
+    "2910": { "drive.feel": { "maxSpeed": 5.1, "turnRate": 11.2, "accel": 10 }, "intake.rate": 50, "feed.rate": 40, "shooter.fireRate": 32, "hopper.capacity": "about 54 observed in play", "chassisMassKg": 45.89 },
+    "measured": "2910 emptied its hopper at about 21 fuel/s in the demos against fireRate 32, so effective fire is roughly two thirds of the nominal number"
+  },
+  "proposedForSim": {
+    "drive.feel": { "maxSpeed": 4.3, "turnRate": 9, "accel": 8 },
+    "mass": "110 lb total; the sim's mass table is per part (chassis 45.9 kg + parts), to be scaled to 49.9 kg",
+    "shooter.fireRate": "about 18 if the same two-thirds effective ratio holds (to get about 12 fuel/s); to be measured",
+    "intake.rate": "to be measured (2910: 50, 6329: 40)",
+    "shootOnTheMove": "10 percent; how the sim's 'spread' reacts to motion is not yet looked at"
+  }
+}

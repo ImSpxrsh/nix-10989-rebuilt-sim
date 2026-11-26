@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robot preview</title>
+<style>
+:root{--bg:#10141a;--card:#181e27;--ink:#e8ecf2;--mute:#8d97a6;--acc:#fbbf24;--line:#273040}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.45 system-ui,Segoe UI,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;left:12px;top:12px;width:310px;background:rgba(24,30,39,.92);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+h1{font-size:14px;margin:0 0 6px;color:var(--acc)}
+#action{font-size:15px;font-weight:600;min-height:22px;margin:2px 0 8px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.row label.l{width:84px;color:var(--mute)}.row input[type=range]{flex:1}.val{width:62px;text-align:right;font-variant-numeric:tabular-nums}
+button{background:var(--acc);color:#111;border:0;border-radius:6px;padding:6px 10px;font-weight:700;cursor:pointer}button.sec{background:#2a3444;color:var(--ink)}
+.bar{height:6px;background:#2a3444;border-radius:3px;overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.sw label{display:inline-flex;align-items:center;gap:4px;margin-right:10px;cursor:pointer}
+#note{position:fixed;left:12px;bottom:10px;color:var(--mute);font-size:12px}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:15px;color:var(--mute)}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="panel"><h1>Custom robot: actions preview</h1>
+<div id="action">loading...</div><div class="bar"><i id="prog"></i></div>
+<div class="row"><button id="play">Pause</button><button class="sec" id="rst">Restart</button><span style="flex:1"></span><label style="color:var(--mute)">speed</label><input id="spd" type="range" min="0.25" max="2" step="0.25" value="1" style="width:70px"></div>
+<div class="row"><label class="l">Intake</label><input id="si" type="range" min="-130" max="0" step="1" value="0"><span class="val" id="vi">0&deg;</span></div>
+<div class="row"><label class="l">Hood</label><input id="sh" type="range" min="-27.5" max="0" step="0.5" value="0"><span class="val" id="vh">0&deg;</span></div>
+<div class="row"><label class="l">Hopper</label><span style="flex:1;color:var(--mute)">pushed out by the intake plates; never pulled back</span><span class="val" id="vp">0 mm</span></div>
+<div class="row sw"><label class="l" style="margin-right:0">Bumpers</label><label><input type="radio" name="bm" value="black" checked> black</label><label><input type="radio" name="bm" value="blue"> blue</label><label><input type="radio" name="bm" value="red"> red</label></div>
+<div style="color:var(--mute);font-size:12px;margin-top:6px">Sliders take over by hand; Restart resumes the show. Drag to orbit, wheel to zoom.</div></div>
+<div id="note">Intake pivot, angle directions, brass flywheel, roller-bed belts and the spine plate are best guesses from the CAD; check them against your robot.</div>
+<div id="load">loading the robot...</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(async()=>{
+const meta=await (await fetch('robot.json')).json(), bin=await (await fetch('robot.bin')).arrayBuffer();
+const R=Math.PI/180, scene=new THREE.Scene(); scene.background=new THREE.Color(0x10141a);
+const cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,10,20000); cam.up.set(0,0,1);
+const ren=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
+// a small studio environment so metals have something to reflect
+{const es=new THREE.Scene(), sg=new THREE.SphereGeometry(50,24,16), cols=[], p=sg.attributes.position; for(let i=0;i<p.count;i++){const t=(p.getY(i)/50+1)/2;const c=new THREE.Color().lerpColors(new THREE.Color(0x232a35),new THREE.Color(0xdfe7f0),Math.pow(t,0.8));cols.push(c.r,c.g,c.b);} sg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+ es.add(new THREE.Mesh(sg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+ for(const [x,y,z,w,h] of [[-30,10,25,22,14],[28,-8,22,18,10],[0,35,12,30,8]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,1,h),new THREE.MeshBasicMaterial({color:0xffffff}));m.position.set(x,z,y);m.lookAt(0,0,0);es.add(m);}
+ const pm=new THREE.PMREMGenerator(ren); scene.environment=pm.fromScene(es,0.02).texture;}
+scene.add(new THREE.HemisphereLight(0xffffff,0x303844,0.45)); const sun=new THREE.DirectionalLight(0xffffff,0.7); sun.position.set(1500,-1200,3000); scene.add(sun);
+const C=new THREE.Vector3(1150,-108,1380);
+const world=new THREE.Group(); world.position.copy(C).multiplyScalar(-1); scene.add(world);
+const grid=new THREE.GridHelper(2400,24,0x3a4658,0x232b38); grid.rotation.x=Math.PI/2; grid.position.set(C.x,C.y,1205); world.add(grid);
+const byName={}; for(const g of meta.groups) byName[g.name]=g;
+// per-vertex material class -> metalness/roughness (0 default, 1 metal, 2 anodised black, 3 plastic/rubber, 4 brass, 7 bumper)
+const mainMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.2,flatShading:true,side:THREE.DoubleSide});
+mainMat.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float matc;\nvarying float vMat;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMat = matc;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vMat;').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n float mc = floor(vMat+0.5);\n if(mc==1.){metalnessFactor=0.92;roughnessFactor=0.34;} else if(mc==2.){metalnessFactor=0.7;roughnessFactor=0.42;} else if(mc==3.){metalnessFactor=0.0;roughnessFactor=0.85;} else if(mc==4.){metalnessFactor=1.0;roughnessFactor=0.26;} else if(mc==7.){metalnessFactor=0.0;roughnessFactor=0.92;} else if(mc==5.){metalnessFactor=0.0;roughnessFactor=0.3;} else {metalnessFactor=0.2;roughnessFactor=0.55;}').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n if(floor(vMat+0.5)==5.) totalEmissiveRadiance += diffuseColor.rgb*0.9;');};
+const GLASS={hop:{color:0x0a0d11,opacity:.5},intake:{color:0xd6ecf6,opacity:.16}};
+const colorArrays={}, matArrays={};
+function mesh(g){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bin,g.pos,g.vertices*3),3));
+ const col=new Uint8Array(bin,g.col,g.vertices*3), mat=new Uint8Array(bin,g.mat,g.vertices); colorArrays[g.name]=col; matArrays[g.name]=mat;
+ geo.setAttribute('color',new THREE.BufferAttribute(col,3,true));geo.setAttribute('matc',new THREE.BufferAttribute(mat,1));geo.setIndex(new THREE.BufferAttribute(new Uint32Array(bin,g.idx,g.triangles*3),1));geo.computeVertexNormals();
+ let m; if(/^intake_roller_\d+_tube$/.test(g.name)){m=new THREE.Mesh(geo,whitePlastic);m.renderOrder=2;}
+ else if(/_glass$/.test(g.name)){const s=/^hopper/.test(g.name)?GLASS.hop:GLASS.intake; m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:s.color,transparent:true,opacity:s.opacity,roughness:.12,metalness:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:4})); m.renderOrder=2;}
+ else m=new THREE.Mesh(geo,mainMat); m.userData.group=g.name; return m;}
+const centre=g=>new THREE.Vector3((g.box[0]+g.box[3])/2,(g.box[1]+g.box[4])/2,(g.box[2]+g.box[5])/2);
+// roller tubes are not in the CAD export, so draw them: flat black plastic (shooter drum, indexers, hood rollers), striped grip tape (intake roller), slightly see-through white plastic (roller bed)
+const tex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d');x.fillStyle='#131418';x.fillRect(0,0,64,64);x.strokeStyle='#30333a';x.lineWidth=5;for(let i=-64;i<128;i+=16){x.beginPath();x.moveTo(i,0);x.lineTo(i+64,64);x.stroke();}const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(6,4);return t;})();
+const flatBlack=new THREE.MeshStandardMaterial({color:0x141518,roughness:.88,metalness:0}), grip=new THREE.MeshStandardMaterial({map:tex,roughness:.95,metalness:0}),
+ whitePlastic=new THREE.MeshStandardMaterial({color:0xf3f5f7,transparent:true,opacity:.72,roughness:.35,metalness:0,side:THREE.FrontSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:4});   // pushed back a little so the end caps win where surfaces meet
+function tubeFor(g){const dx=g.box[3]-g.box[0],dy=g.box[4]-g.box[1],dz=g.box[5]-g.box[2],d=Math.max(dx,dz),len=Math.max(50,dy-82);
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(d/2,d/2,len,40,1,false),/^arm_roller/.test(g.name)?grip:/^intake_roller/.test(g.name)?whitePlastic:flatBlack); if(/^intake_roller/.test(g.name))m.renderOrder=2; return m;}
+function addTube(p,g,c){const tn=byName[g.name+'_tube'];
+ if(tn){const t=mesh(tn);t.position.copy(c).multiplyScalar(-1);p.add(t);return;}
+ if(/^intake_roller/.test(g.name)){const t=new THREE.Mesh(new THREE.CylinderGeometry(14.3,14.3,558.8,32,1,false),whitePlastic);t.renderOrder=2;p.add(t);}
+ else if(/^shooter_roller/.test(g.name)){p.add(new THREE.Mesh(new THREE.CylinderGeometry(19.05,19.05,546.1,32,1,false),flatBlack));}}   // the indexer roller without a tube part gets one like its neighbour (38.1 x 546.1 mm, flat black)   // the two bed rollers without a tube part get one like the others (28.6 x 558.8 mm)
+const spinners=[], ZERO=new THREE.Vector3(0,0,0);
+function spinnerIn(parent,g,origin,kind){const c=centre(g),p=new THREE.Group();p.position.copy(c).sub(origin);const m=mesh(g);m.position.copy(c).multiplyScalar(-1);p.add(m);addTube(p,g,c);parent.add(p);spinners.push({grp:p,kind});}
+// fixed robot: body, static hopper plates, the roller bed (rollers spin in place), shooter drum and indexers
+world.add(mesh(byName.body)); if(byName.hopper_glass) world.add(mesh(byName.hopper_glass));
+const fabricMat=new THREE.MeshStandardMaterial({color:0x161619,roughness:.92,metalness:0}); if(byName.bumper_fabric){const fm=mesh(byName.bumper_fabric);fm.material=fabricMat;world.add(fm);} if(byName.bumper_marks) world.add(mesh(byName.bumper_marks));
+const bed=[]; for(const g of meta.groups){ if(/^intake_roller_/.test(g.name)){spinnerIn(world,g,ZERO,'intake');bed.push(g);} else if(/^shooter_roller_/.test(g.name)) spinnerIn(world,g,ZERO,'drum'); }
+// timing belts on the roller bed: between the toothed flanges of the roller pulleys (positions read from the CAD), alternating ends down the bed (-y, +y, -y ...) like a real transmission
+{bed.sort((a,b)=>centre(a).x-centre(b).x); const blk=new THREE.MeshStandardMaterial({color:0x141518,roughness:.85,metalness:0,side:THREE.DoubleSide}), BW=12;
+ const pul=(g,high)=>{const pl=(meta.pulleys&&meta.pulleys[g.name])||[];if(!pl.length)return null;const arr=pl.map(e=>({y:e.flanges.length>1?(e.flanges[0].y+e.flanges[e.flanges.length-1].y)/2:e.flanges[0].y,cx:e.cx,cz:e.cz,r:e.r})).sort((a,b)=>a.y-b.y);return high?arr[arr.length-1]:arr[0];};
+ for(let i=0;i<bed.length-1;i++){const high=i%2===1,pa=pul(bed[i],high),pb=pul(bed[i+1],high);if(!pa||!pb)continue;
+  const A=new THREE.Vector2(pa.cx,pa.cz),B=new THREE.Vector2(pb.cx,pb.cz),ang=Math.atan2(B.y-A.y,B.x-A.x),ro=Math.min(pa.r,pb.r)-1.8,ri=ro-3.4,yc=(pa.y+pb.y)/2;
+  const stad=(r)=>{const pts=[];for(let k=0;k<=24;k++){const t=ang+Math.PI/2+Math.PI*k/24;pts.push(new THREE.Vector2(A.x+r*Math.cos(t),A.y+r*Math.sin(t)));}for(let k=0;k<=24;k++){const t=ang-Math.PI/2+Math.PI*k/24;pts.push(new THREE.Vector2(B.x+r*Math.cos(t),B.y+r*Math.sin(t)));}return pts;};
+  const sh=new THREE.Shape(stad(ro)); sh.holes.push(new THREE.Path(stad(ri))); const geo=new THREE.ExtrudeGeometry(sh,{depth:BW,bevelEnabled:false}); geo.rotateX(Math.PI/2); const m=new THREE.Mesh(geo,blk); m.position.set(0,yc+BW/2,0); world.add(m);}}
+// shooter spine plate: curved, mostly transparent polycarb from the first churro to the last, shooter plate to shooter plate
+{const SPINE=[[801,1632],[860,1568],[855,1518],[865,1468],[890,1424],[927,1389],[972,1366],[1022,1359]], Y0=-410, Y1=193, T=3;      // churro centres (x,z) in mm, 1/8" sheet
+ const cr=new THREE.CatmullRomCurve3(SPINE.map(p=>new THREE.Vector3(p[0],0,p[1])),false,'centripetal'), N=60, pts=cr.getPoints(N);
+ const mid=new THREE.Vector2((SPINE[0][0]+SPINE[SPINE.length-1][0])/2,(SPINE[0][1]+SPINE[SPINE.length-1][1])/2), mp=pts[N>>1], mt=cr.getTangent(0.5), n0=new THREE.Vector2(-mt.z,mt.x), sgn=Math.sign(n0.x*(mid.x-mp.x)+n0.y*(mid.y-mp.z))||1;   // offset towards the inside of the curve
+ const off=(d)=>pts.map((p,i)=>{const t=cr.getTangent(i/N);return new THREE.Vector2(p.x+sgn*(-t.z)*d,p.z+sgn*t.x*d);}), a=off(9), b=off(9+T).reverse();
+ const sh=new THREE.Shape(a.concat(b)); const geo=new THREE.ExtrudeGeometry(sh,{depth:Y1-Y0,bevelEnabled:false}); geo.rotateX(Math.PI/2);
+ const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xd6ecf6,transparent:true,opacity:.16,roughness:.12,metalness:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:4})); m.position.set(0,Y1,0); m.renderOrder=3; world.add(m);}
+// pivoting intake arm: arm frame + skeleton + polycarb plates + front roller, all about the pivot
+const IP=new THREE.Vector3(1462,0,1398), intake=new THREE.Group(); intake.position.copy(IP); world.add(intake);
+for(const n of ['intake_arm','intake_glass']){ if(byName[n]){const m=mesh(byName[n]); m.position.copy(IP).multiplyScalar(-1); intake.add(m);} }
+for(const g of meta.groups){ if(/^arm_roller_/.test(g.name)) spinnerIn(intake,g,IP,'intake'); }
+// hood (hood + shooter belt + hood rollers): turns about the shooter drum axle
+const hood=new THREE.Group(); const HP=new THREE.Vector3(870,0,1663); hood.position.copy(HP); { const m=mesh(byName.hood); m.position.copy(HP).multiplyScalar(-1); hood.add(m); } world.add(hood);
+for(const g of meta.groups){ if(/^hood_roller_/.test(g.name)) spinnerIn(hood,g,HP,'hood'); }
+// hopper slide: nut strips + plates together along -x
+const slide=new THREE.Group(); for(const n of ['hopper_slide','hopper_slide_glass']) if(byName[n]) slide.add(mesh(byName[n])); world.add(slide);
+// hopper: it starts retracted (312.4 mm back). The intake's side plates swing up and forward and hit the hopper's front plate from behind, pushing the whole sliding assembly out; nothing ever pulls it back, so stowing the intake later cannot touch it.
+// armFront(angle) = the front-most x of any arm point that lies inside the front plate's y/z footprint at that intake angle (computed from the CAD points).
+const armFront=(()=>{const pts=[];for(const n of ['intake_arm','intake_glass']){const g=byName[n];if(!g)continue;const a=new Float32Array(bin,g.pos,g.vertices*3),st=Math.max(1,Math.floor(g.vertices/6000));for(let i=0;i<g.vertices;i+=st)pts.push(a[i*3],a[i*3+1],a[i*3+2]);}
+ const fb=(meta.slideBoxes||[]).reduce((m,b)=>(!m||b[3]>m[3])?b:m,null)||[1799,-446,1433,1805,230,1738], FX=fb[0], tab=new Float32Array(181);
+ let big=null;for(const b of meta.slideBoxes||[]){const area=(b[4]-b[1])*(b[5]-b[2]);if(!big||area>big.a)big={a:area,b};}const F=big?big.b:fb;
+ for(let k=0;k<=180;k++){const a=-k*R,ca=Math.cos(a),sa=Math.sin(a);let X=-1e9;
+  for(let i=0;i<pts.length;i+=3){const rx=pts[i]-IP.x,rz=pts[i+2]-IP.z,x=IP.x+rx*ca+rz*sa,z=IP.z-rx*sa+rz*ca,y=pts[i+1];if(y>F[1]&&y<F[4]&&z>F[2]&&z<F[5]&&x>X)X=x;}
+  tab[k]=X;}
+ return {front:F[0],at:ang=>{const k=Math.max(0,Math.min(180,-ang)),i=Math.floor(k),f=k-i;return Math.max(tab[i],tab[Math.min(180,i+1)])*f+tab[i]*(1-f);}};})();
+const TRAVEL=312.4;
+function hopperStep(){const X=armFront.at(S.intake);if(X>-1e8)S.hop=Math.min(S.hop,Math.max(0,armFront.front-X-2.5));}   // can only decrease: pushed out, never pulled back
+// bumper colour: vertices of class 7 (fabric and the backing) take the chosen colour
+const BUMP={black:[22,22,25],blue:[22,64,196],red:[192,26,26]};
+function setBumpers(k){const c=BUMP[k];fabricMat.color.setRGB(c[0]/255,c[1]/255,c[2]/255);}
+document.querySelectorAll('input[name=bm]').forEach(r=>r.onchange=()=>setBumpers(r.value));
+// camera orbit
+let az=-0.9, el=0.38, dist=2300; const tgt=new THREE.Vector3(0,0,0);
+function place(){cam.position.set(tgt.x+dist*Math.cos(el)*Math.cos(az),tgt.y+dist*Math.cos(el)*Math.sin(az),tgt.z+dist*Math.sin(el));cam.lookAt(tgt);}
+let drag=false,lx=0,ly=0;const cv=ren.domElement;cv.onpointerdown=e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)};cv.onpointerup=()=>drag=false;
+cv.onpointermove=e=>{if(!drag)return;az-=(e.clientX-lx)*0.005;el=Math.max(-0.6,Math.min(1.45,el+(e.clientY-ly)*0.005));lx=e.clientX;ly=e.clientY};
+cv.onwheel=e=>{dist=Math.max(700,Math.min(6000,dist*(1+Math.sign(e.deltaY)*0.08)));e.preventDefault()};
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+// state and the show (angles in degrees about +y: negative = front up; intake 0 = deployed, -130 = stowed; hood 0 = stowed, -27.5 = out)
+const S={hop:312.4,intake:-130,hood:0,rollers:0,drum:0,manual:false,t:0,play:true,speed:1};
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x), lerp=(a,b,u)=>a+(b-a)*ease(u);
+const SHOW=[
+ [0,1.2,'Intake deploys',u=>{S.intake=lerp(-130,0,u);S.rollers=0;}],
+ [1.2,4.2,'Intaking: rollers running',u=>{S.intake=0;S.rollers=1;}],
+ [4.2,6.2,'Intake stows: it pushes the hopper back 312 mm',u=>{S.intake=lerp(0,-130,u);S.rollers=0.3*(1-u);}],
+ [6.2,7.2,'Hood deploys 27.5 deg',u=>{S.hood=lerp(0,-27.5,u);}],
+ [7.2,10.2,'Shooting: drum spinning, hood rollers 1.5x',u=>{S.drum=1;S.hood=-27.5;}],
+ [10.2,11.2,'Hood stows',u=>{S.drum=0.3*(1-u);S.hood=lerp(-27.5,0,u);}],
+ [11.2,12.4,'Intake deploys; hopper slides forward',u=>{S.drum=0;S.intake=lerp(-130,0,u);}],
+ [12.4,13.2,'(hold)',u=>{S.intake=0;S.hood=0;S.rollers=0;S.drum=0;}]];
+const LEN=13.2, el_=id=>document.getElementById(id);
+function runShow(){for(const [a,b,label,f] of SHOW){if(S.t>=a&&S.t<b){f((S.t-a)/(b-a));el_('action').textContent=label;break;}}el_('prog').style.width=(S.t/LEN*100)+'%';}
+function apply(){intake.rotation.y=S.intake*R;hood.rotation.y=S.hood*R;hopperStep();const hopBack=S.hop;slide.position.x=-hopBack;
+ el_('vi').innerHTML=S.intake.toFixed(0)+'&deg;';el_('vh').innerHTML=S.hood.toFixed(1)+'&deg;';el_('vp').textContent=hopBack.toFixed(0)+' mm';
+ if(!S.manual){el_('si').value=S.intake;el_('sh').value=S.hood;}}
+el_('play').onclick=()=>{S.play=!S.play;el_('play').textContent=S.play?'Pause':'Play'};
+el_('rst').onclick=()=>{S.hop=TRAVEL;S.intake=-130;S.t=0;S.manual=false;S.play=true;el_('play').textContent='Pause'};
+el_('spd').oninput=e=>S.speed=+e.target.value;
+el_('si').oninput=e=>{S.manual=true;S.intake=+e.target.value;el_('action').textContent='Manual: intake';};
+el_('sh').oninput=e=>{S.manual=true;S.hood=+e.target.value;el_('action').textContent='Manual: hood';};
+document.getElementById('load').style.display='none';
+let last=performance.now();
+(function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(S.play&&!S.manual){const t0=S.t;S.t=(S.t+dt*S.speed)%LEN;if(S.t<t0)S.hop=TRAVEL;runShow();}
+ for(const sp of spinners){const rate=sp.kind==='intake'?S.rollers*-14:sp.kind==='drum'?S.drum*-40:S.drum*-60;sp.grp.rotation.y+=dt*rate;}   // hood rollers run 1.5x the drum
+ apply();place();ren.render(scene,cam);requestAnimationFrame(loop);})(last);
+})().catch(e=>{document.getElementById('load').textContent='failed: '+e.message;console.error(e)});
+</script></body></html>

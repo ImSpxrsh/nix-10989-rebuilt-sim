@@ -1,0 +1,9 @@
+{
+  "_comment": "Mechanisms of the custom robot, CAD frame of Rebuild.glb in millimetres: +x forward (the intake sticks out to x=1807), +y left, +z up, right-handed. Rotation angle is about +y (positive moves the front DOWN, so 'front up' is negative). Exported poses: intake DEPLOYED, hood STOWED, hopper DEPLOYED.",
+  "chassis": { "frameBoxMm": [778, -455, 1207, 1522, 238, 1557], "bumperBoxMm": [773, -464, 1252, 1524, 247, 1379], "swerveModules": 4, "centreXYMm": [1150, -108] },
+  "intake": { "type": "revolute", "axis": [0, 1, 0], "pivotMm": [1462, null, 1398], "exported": "deployed", "stowDeg": -130, "source": "user first said 70 degrees in, then -140, now about -120; pivot = the bed's front roller axle (x=1462,z=1398), where the 367 mm arm plates end (plates span x 1429..1797); earlier guess x=1091 was wrong",
+              "rollers": "8 x Tube Roller System (43 x 603 x 43 mm), spin about y when intaking" },
+  "hood": { "type": "revolute", "axis": [0, 1, 0], "pivotMm": [870, null, 1663], "exported": "stowed", "deployDeg": -22.5, "source": "user: rotates about the y axis through the shooter drum axle, about 22.5 degrees out; pivot = shooter drum dead axle (Deadaxle Tube_21.3_in, x 831..908, z 1625..1701); direction (front up = negative) assumed" },
+  "hopper": { "type": "prismatic", "axis": [-1, 0, 0], "exported": "deployed", "travelMm": 312.4, "powered": false, "drivenBy": "intake stowing (collision with the intake pushes it back)", "source": "user: goes back as far as 12.3 inches in x" },
+  "shooter": { "drumAxleMm": [870, null, 1663], "rollers": "Tube Roller System parts in Shooter <1>, spin about y" }
+}

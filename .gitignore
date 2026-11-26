@@ -1,0 +1,22 @@
+# game files and anything derived from them (the game is not ours to redistribute; rebuild with the scripts)
+cache/
+site-js/
+site-js-live/
+mods/patched/
+mods/patched-old-build/
+mods/extension/
+mods/nix-mod.user.js
+# CAD and model data (the team's Onshape export; rebuild with tools/robot-build.js)
+mods/raw/
+mods/stl/
+mods/preview/robot.bin
+mods/preview/robot.json
+# a clone of the team's code, fetch it again (see README)
+mods/phoenix-src/
+# tools and run output
+tools/wabt/
+tools/wabt-download/
+shots/
+results/
+*.log
+node_modules/

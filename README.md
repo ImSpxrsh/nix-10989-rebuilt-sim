@@ -1,0 +1,74 @@
+# NIX 10989 for the FRC REBUILT sim
+
+A mod that adds a full custom robot, team 10989 **NIX** (BLAST Robotics' REBUILT robot "Phoenix"), to the real [REBUILT sim](https://rebuilt.frsim.com/). It uses the team's Onshape CAD for the look and numbers read from the team's robot code for how it behaves.
+
+This is for fun and practice. It never submits scores to the leaderboard. Do not submit scores with the modded robot.
+
+## Screenshots
+
+| Robot picker | Match start |
+|---|---|
+| ![picker](docs/screenshots/picker.png) | ![start](docs/screenshots/match-start.webp) |
+
+| Shooting | Open-top hopper |
+|---|---|
+| ![shooting](docs/screenshots/match-shooting.png) | ![intake](docs/screenshots/match-intake.png) |
+
+## What the robot has
+
+- **Look:** the CAD model with swerve modules that steer and spin, intake arm and rollers, hood, shooter drum, sliding hopper, bumpers in the alliance colour, and the NIX plate.
+- **Speed and weight:** 110 lb (49.9 kg). Drive feel like team 6329's robot (max 4.3 m/s, turn rate 9, acceleration 8), swerve gearing from the code.
+- **Intake:** about 10 balls per second, arm swings about 130 degrees and takes about 0.75 s to deploy or stow.
+- **Shooter:** about 12 balls per second, hood travel 27.5 degrees. Shot spread is 30% worse than 2910's: pitch 1.3 degrees, yaw 1.04 degrees, speed 7.8%.
+- **Open top:** hopper holds about 50 balls and then overflows over the top, so the intake never stops.
+- **Shooting while moving:** drive speed is cut to 25% and turning to 30% while the shoot key is held. Shoot-on-move shows as 10% in the spec panel.
+- **Range rules:** from 3 m to 4 m from the hub the fire rate drops, to about 40% of normal at 4 m and beyond. Shot power also stops rising past 3 m, so far shots fall short.
+
+The body underneath (frame, drivetrain, trench clearance, feeding) is 2910's, because the game's physics needs a complete robot spec. Everything the game lets us set is NIX's own.
+
+## How it works
+
+The game is a Next.js app with the physics in compiled Rust (WASM). The mod does not change the game's physics. Instead `tools/mod-build.js` makes patched copies of four game files and `tools/asset-cache.js` serves them to a browser session that the tools launch themselves:
+
+1. **Roster:** adds 10989 to the allowed list and builds the NIX spec from a copy of 2910's spec plus `mods/robot-overrides.json`.
+2. **Spec panel:** shows NIX's numbers, including shoot-on-move.
+3. **Robot builder:** injects `mods/nix-render.js`, which hides the game's robot meshes and draws the CAD model, animated from the game's own joint positions.
+4. **Player input:** the shoot slowdown and the 3 m to 4 m range rules.
+
+Nothing is uploaded and the real site is never changed. Sessions run from a local copy of the game files.
+
+## Setup
+
+Needs Node 22 and Chrome. No npm packages.
+
+```powershell
+node tools/fetch-live.js        # download the game files into site-js-live/ (not in this repo)
+node tools/robot-build.js       # CAD -> model data (needs the Onshape export in mods/raw/, not in this repo)
+node tools/mod-build.js         # write the patched files into mods/patched/
+$env:FRC_VISIBLE=1; node tools/frsim-preview.js   # open a Chrome window with NIX selected
+```
+
+`node tools/test-custom.js` picks NIX, starts a match, and prints the spec panel and top speed.
+
+The patcher finds game code by anchor text and stops with an error if the game updates and an anchor changes. It is built for one game build at a time.
+
+## Layout
+
+- `mods/robot-overrides.json` - every NIX number, the main file to edit
+- `mods/nix-render.js` - the renderer injected into the game
+- `mods/phoenix-facts.md` - numbers read from the team's code (branch `viratScaffold` of the team's repository)
+- `tools/mod-build.js`, `tools/asset-cache.js`, `tools/rebuilt-session.js` - the patcher, file server and Chrome session driver
+- `tools/robot-build.js` - turns the CAD export into the model data
+- `tools/test-*.js` - checks that launch a match and measure things
+- `tools/build-extension.js`, `tools/build-userscript.js`, `tools/mod-server.js` - experiments with a Chrome extension and a Tampermonkey script. Chrome policies on school accounts and the page's script loading made them unreliable. The launcher above is the supported way.
+- `NOTES.md` - longer notes and the steps to port to a new game build
+
+## What is not in this repo
+
+The game's files, anything copied from them, the CAD export and model data, and the team's code. They are either not ours to share or are rebuilt by the scripts above.
+
+## Known gaps
+
+- The Limelight and odometry auto-aim simulation is not built. Auto-aim runs inside the game's compiled physics.
+- The hopper slide uses its own motion, not the game's hopper part.
+- The 4 second intake dip while shooting in the team's code is not reproduced.
