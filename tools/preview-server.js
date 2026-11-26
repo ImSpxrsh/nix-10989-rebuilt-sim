@@ -1,7 +1,7 @@
 'use strict';
 // Static file server for the robot preview (mods/preview) on localhost only.   node tools/preview-server.js [port=8801]
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', 'mods', 'preview'), PORT = +(process.argv[2] || 8801), TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.js': 'text/javascript' };
+const ROOT = path.resolve(process.argv[3] || path.join(__dirname, '..', 'mods', 'preview')), PORT = +(process.argv[2] || 8801), TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.js': 'text/javascript' };
 http.createServer((req, res) => {
   const u = decodeURIComponent(new URL(req.url, 'http://x').pathname), p = path.normalize(path.join(ROOT, u === '/' ? 'index.html' : u));
   if (!p.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
