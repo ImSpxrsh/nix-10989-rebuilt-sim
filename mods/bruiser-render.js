@@ -61,7 +61,7 @@ function __bruPost(R, c, H) {
       add(G, 'body'); add(G, 'glass');
       // ---- bed pulleys, kickers, agitator: spin in place, driven by the game's floor / feed / conveyor rollers ----
       spinsOf(/^bed_pulley/).forEach(function (n) { addSpin(G, n, ZERO, 'floor_roller_1'); });
-      spinsOf(/^kicker_wheel/).forEach(function (n) { addSpin(G, n, ZERO, 'feed_wheels'); });
+      spinsOf(/^kicker_wheel/).forEach(function (n) { addSpin(G, n, ZERO, 'feed_wheels', 1); });      // indexer wheels: spin the other way (sign +1) so the balls are carried to the shooter
       spinsOf(/^agitator_wheel/).forEach(function (n) { addSpin(G, n, ZERO, 'conveyor_wheel'); });
       // ---- swerve modules ----
       var swerves = [];

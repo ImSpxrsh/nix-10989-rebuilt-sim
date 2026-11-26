@@ -17,7 +17,7 @@
   "_note": "4-bar intake; stow 0 deg, compact 31.6 deg, deploy 99.74 deg (IntakeRot.java); roller duty 0.6"
  },
  "shooter": {
-  "fireRate": 8,
+  "fireRate": 6.4,
   "_note": "2 Kraken flywheel motors (ids 9, 10), adjustable hood, drum + 118-2017-style indexer (mag, swim, kicker)",
   "spread": {
    "pitchDeg": 0.98,
