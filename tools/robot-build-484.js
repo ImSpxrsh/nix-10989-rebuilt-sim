@@ -48,6 +48,7 @@ function classify(path, name, bx) {
   if (/^Turret & Hooded Shooter/.test(top)) {
     if (/^Hooded Shooter/.test(sub)) {
       if (/^Rack$|Hood Plate|Hood 14t|Hood Gearys|Gear Cover/.test(name)) return 'hood';
+      if (/^\d+ t flywheel$/.test(name)) return 'turret';                                // 105-tooth timing belts: they move with the turret but are not wheels
       if (/Solid Urethane|Flywheel|flywheel/.test(name)) return spin('shooter_wheel');
       if (/Sushi Roller/.test(name)) return spin('hood_roller');
       return 'turret'; }
@@ -59,6 +60,7 @@ function classify(path, name, bx) {
     return bx[1] >= 300 ? 'intake_front' : 'body'; }
   if (/^Agitator/.test(top)) return /Compliant Wheel/.test(name) ? spin('agitator_wheel') : 'body';
   if (/^main assembly/.test(top) && /^Assembly 2/.test(sub)) return /Squish Wheel/.test(name) ? spin('kicker_wheel') : 'body';
+  if (/^main assembly/.test(top) && /^Assembly 1/.test(sub) && /Pulley/.test(name)) return spin('bed_pulley');
   if (/^bumper$/.test(name)) return 'bumper';
   if (/^wall (left|right)$|Polycarb/.test(name)) return 'glass';
   return 'body';
@@ -68,6 +70,7 @@ function walk(i, M, pth) {
   const n = g.nodes[i], W = mul(M, trs(n)), nm = (n.name || '').replace(/^occurrence of /, '');
   if (n.mesh != null) {
     const bx = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const p of g.meshes[n.mesh].primitives) { const pa = g.accessors[p.attributes.POSITION]; for (let k = 0; k < 8; k++) { const v = [k & 1 ? pa.max[0] : pa.min[0], k & 2 ? pa.max[1] : pa.min[1], k & 4 ? pa.max[2] : pa.min[2]]; for (let a = 0; a < 3; a++) { const x = (W[a] * v[0] + W[4 + a] * v[1] + W[8 + a] * v[2] + W[12 + a]) * 1000; if (x < bx[a]) bx[a] = x; if (x > bx[a + 3]) bx[a + 3] = x; } } }
+    if (/FRC Game Piece/i.test(nm)) { stats.hw++; return; }
     if (HW.test(nm) && !KEEP.test(nm) && !/^Wheel, SDS/.test(nm)) { stats.hw++; return; }
     kept.push({ mi: n.mesh, W, nm, path: pth, bx }); }
   for (const c of n.children || []) walk(c, W, n.name && !/^occurrence of/.test(n.name) && (n.children || []).length ? pth.concat(n.name) : pth);
@@ -86,11 +89,23 @@ function pca(G) { const n = G.nv; let cx = 0, cy = 0, cz = 0; for (let i = 0; i 
     const th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(th), s = Math.sin(th); for (let k = 0; k < 3; k++) { const kp = A[k][p], kq = A[k][q]; A[k][p] = c * kp - s * kq; A[k][q] = s * kp + c * kq; } for (let k = 0; k < 3; k++) { const pk = A[p][k], qk = A[q][k]; A[p][k] = c * pk - s * qk; A[q][k] = s * pk + c * qk; } for (let k = 0; k < 3; k++) { const kp = V[k][p], kq = V[k][q]; V[k][p] = c * kp - s * kq; V[k][q] = s * kp + c * kq; } }
   const ev = [0, 1, 2].map(i => ({ l: A[i][i], v: [V[0][i], V[1][i], V[2][i]] })).sort((a, b) => a.l - b.l);
   return { centre: [cx, cy, cz].map(v => +v.toFixed(1)), thin: ev[0].v.map(v => +v.toFixed(4)), long: ev[2].v.map(v => +v.toFixed(4)) }; }
-const spinners = {}; for (const G of groups.values()) if (/^(shooter_wheel|hood_roller|intake_roller|agitator_wheel|kicker_wheel|swerve\d_wheel)/.test(G.name)) spinners[G.name] = pca(G);
+
+// ---- hood pivot: the hood rides a curved rack, so its axis is the centre of the arc. Fit a circle to the rack's vertices (in the plane of the arc). ----
+let hoodPivot = null;
+{ const pts = []; for (const p of kept) if (p.nm === 'Rack' && p.path.some(x => /Hooded Shooter/.test(x))) for (const pr of meshData(p.mi)) for (let i = 0; i < pr.pos.length; i += 3) { const x = pr.pos[i], y = pr.pos[i + 1], z = pr.pos[i + 2], W = p.W; pts.push([(W[0] * x + W[4] * y + W[8] * z + W[12]) * 1000, (W[1] * x + W[5] * y + W[9] * z + W[13]) * 1000, (W[2] * x + W[6] * y + W[10] * z + W[14]) * 1000]); }
+  if (pts.length > 20) { const G = { nv: pts.length, pos: pts.flat() }; const pc = pca(G), n = pc.thin; let u = pc.long; const w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    const c = pc.centre, q = pts.map(p => { const d = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]; return [d[0] * u[0] + d[1] * u[1] + d[2] * u[2], d[0] * w[0] + d[1] * w[1] + d[2] * w[2]]; });
+    // Kasa fit: x^2 + y^2 = 2ax + 2by + c
+    let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, sz1 = 0, sxz = 0, syz = 0, N = q.length; for (const [x, y] of q) { const z = x * x + y * y; sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; sz1 += z; sxz += x * z; syz += y * z; }
+    const det = (a, b, c1, d, e, f, g1, h, i) => a * (e * i - f * h) - b * (d * i - f * g1) + c1 * (d * h - e * g1), D = det(sxx, sxy, sx, sxy, syy, sy, sx, sy, N);
+    const A = det(sxz, sxy, sx, syz, syy, sy, sz1, sy, N) / D / 2 * 1, B2 = det(sxx, sxz, sx, sxy, syz, sy, sx, sz1, N) / D / 2, Cc = det(sxx, sxy, sxz, sxy, syy, syz, sx, sy, sz1) / D;
+    const r = Math.sqrt(Math.max(0, Cc + A * A + B2 * B2)), ctr = [c[0] + A * u[0] + B2 * w[0], c[1] + A * u[1] + B2 * w[1], c[2] + A * u[2] + B2 * w[2]];
+    hoodPivot = { centre: ctr.map(v => +v.toFixed(1)), axis: n, radiusMm: +r.toFixed(1), note: 'centre of the arc fitted to the Rack part; axis is the normal of its plane' }; console.log('hood pivot (rack arc centre):', JSON.stringify(hoodPivot)); } }
+const spinners = {}; for (const G of groups.values()) if (/^(shooter_wheel|hood_roller|intake_roller|agitator_wheel|kicker_wheel|bed_pulley|swerve\d_wheel)/.test(G.name)) spinners[G.name] = pca(G);
 const swerve = {}; for (const G of groups.values()) { const m = /^swerve(\d)_steer$/.exec(G.name); if (m) { const wg = groups.get('swerve' + m[1] + '_wheel'); swerve[m[1]] = { steerCentre: pca(G).centre, wheel: wg ? pca(wg) : null }; } }
 console.log(`built in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${stats.parts} parts kept, ${stats.hw} hardware parts dropped, ${(stats.src / 1e6).toFixed(2)} M source tris -> ${(stats.out / 1e3).toFixed(0)} k`);
 // ---- write ----
-const meta = { units: 'mm', frame: '+y front (intake side), +x right, +z up, floor z=0, origin at robot centre (CAD frame of V2 Assembly.glb)', spinners, swerve, groups: [] }; const chunks = []; let off = 0;
+const meta = { hoodPivot, units: 'mm', frame: '+y front (intake side), +x right, +z up, floor z=0, origin at robot centre (CAD frame of V2 Assembly.glb)', spinners, swerve, groups: [] }; const chunks = []; let off = 0;
 for (const G of groups.values()) { const pos = Float32Array.from(G.pos), col = Uint8Array.from(G.col), mat = Uint8Array.from(G.mat), idx = Uint32Array.from(G.idx); const pad = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength); const p = (4 - b.length % 4) % 4; return p ? Buffer.concat([b, Buffer.alloc(p)]) : b; };
   const bp = pad(pos), bc = pad(col), bm = pad(mat), bi = pad(idx); meta.groups.push({ name: G.name, vertices: G.nv, triangles: idx.length / 3, parts: G.parts, box: G.box.map(v => +v.toFixed(1)), pos: off, col: off + bp.length, mat: off + bp.length + bc.length, idx: off + bp.length + bc.length + bm.length }); chunks.push(bp, bc, bm, bi); off += bp.length + bc.length + bm.length + bi.length; }
 fs.writeFileSync(path.join(OUT, 'robot.bin'), Buffer.concat(chunks)); fs.writeFileSync(path.join(OUT, 'robot.json'), JSON.stringify(meta));

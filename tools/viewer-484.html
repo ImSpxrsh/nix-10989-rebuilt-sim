@@ -18,6 +18,7 @@ button{background:var(--acc);color:#111;border:0;border-radius:6px;padding:5px 9
 <div class="row"><label class="l">turret</label><input id="tur" type="range" min="-180" max="180" value="0"><span class="val" id="turv">0&deg;</span></div>
 <div class="row"><label class="l">turret x</label><input id="tpx" type="range" min="-250" max="-80" value="-165"><span class="val" id="tpxv"></span></div>
 <div class="row"><label class="l">turret y</label><input id="tpy" type="range" min="-220" max="-40" value="-131"><span class="val" id="tpyv"></span></div>
+<div class="row"><label class="l">hood</label><input id="hd" type="range" min="-40" max="40" value="0"><span class="val" id="hdv">0&deg;</span></div>
 <div class="row"><label class="l">steer</label><input id="str" type="range" min="-180" max="180" value="0"><span class="val" id="strv">0&deg;</span></div>
 <div class="row"><button id="spin">Spin rollers</button><button id="rst">Reset view</button></div>
 <h2>Groups</h2><div class="g" id="groups"></div></div>
@@ -57,6 +58,8 @@ Promise.all([fetch('robot.json').then(function(r){return r.json();}),fetch('robo
   var steers=[];Object.keys(sw).forEach(function(k){var c=sw[k].wheel?sw[k].wheel.centre:sw[k].steerCentre;steers.push(pivotGroup(['swerve'+k+'_steer','swerve'+k+'_wheel'],c[0],c[1]));});
   var turret=null,tp=null;function buildTurret(){var px=+document.getElementById('tpx').value,py=+document.getElementById('tpy').value;if(!turret){turret=pivotGroup(['turret','hood'].concat(Object.keys(objs).filter(function(n){return /^(shooter_wheel|hood_roller)/.test(n);})),px,py);}else{var dx=tp[0]-px,dy=tp[1]-py;turret.children.forEach(function(o){o.position.x+=dx;o.position.y+=dy;});turret.position.set(px,py,0);}tp=[px,py];turret.rotation.z=+document.getElementById('tur').value*Math.PI/180;document.getElementById('tpxv').textContent=px;document.getElementById('tpyv').textContent=py;}
   buildTurret();
+  var hoodWrap=null;if(m.hoodPivot&&objs.hood){var hc=m.hoodPivot.centre,hh=objs.hood;hoodWrap=new THREE.Group();hoodWrap.position.set(hc[0]-tp[0],hc[1]-tp[1],hc[2]);turret.add(hoodWrap);hoodWrap.add(hh);hh.position.set(-hc[0],-hc[1],-hc[2]);}
+  document.getElementById("hd").oninput=function(){document.getElementById("hdv").textContent=this.value+"°";if(hoodWrap){var ax=m.hoodPivot.axis;hoodWrap.setRotationFromAxisAngle(new THREE.Vector3(ax[0],ax[1],ax[2]).normalize(),this.value*Math.PI/180);}};
   ['tpx','tpy'].forEach(function(id){document.getElementById(id).oninput=buildTurret;});
   document.getElementById('tur').oninput=function(){document.getElementById('turv').textContent=this.value+'°';turret.rotation.z=this.value*Math.PI/180;};
   document.getElementById('str').oninput=function(){document.getElementById('strv').textContent=this.value+'°';steers.forEach(function(s){s.rotation.z=document.getElementById('str').value*Math.PI/180;});};
