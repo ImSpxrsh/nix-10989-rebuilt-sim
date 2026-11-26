@@ -13,8 +13,8 @@
   "_note": "4.42 m/s = the team code MAX_SPEED (14.5 ft/s). Module spacing in CAD is about 0.53 x 0.46 m vs 2056 0.50 x 0.60 m."
  },
  "intake": {
-  "rate": 15,
-  "_note": "4-bar intake; stow 0 deg, compact 31.6 deg, deploy 99.74 deg (IntakeRot.java); roller duty 0.6"
+  "rate": 8,
+  "_note": "intake 8 bps (the user first said 15, then corrected to 8)"
  },
  "shooter": {
   "fireRate": 8,
