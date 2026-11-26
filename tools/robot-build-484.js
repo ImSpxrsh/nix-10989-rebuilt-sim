@@ -111,11 +111,45 @@ function bestAxis(G, forced) { const pc = pca(G), n = pc.thin, u = pc.long, mid 
     let v = 0; for (const [x, y] of q) { const dd = Math.hypot(x - A, y - B2); v += (dd - r) * (dd - r); } const score = Math.sqrt(v / N) / r;
     if (!best || score < best.score) best = { score, axis: ax, centre: [c0[0] + along * ax[0] + A * e1[0] + B2 * e2[0], c0[1] + along * ax[1] + A * e1[1] + B2 * e2[1], c0[2] + along * ax[2] + A * e1[2] + B2 * e2[2]], radius: r }; }
   return best || { score: 1, axis: n, centre: pc.centre, radius: 0 }; }
+const P_RING = [-168.5, -129];
 const spinners = {}; for (const G of groups.values()) if (/^(shooter_wheel|shooter_urethane|hood_roller|intake_roller|agitator_wheel|kicker_wheel|bed_pulley|swerve\d_wheel)/.test(G.name)) { const pc = pca(G), ba = bestAxis(G, /^(shooter_wheel|hood_roller)/.test(G.name) && hoodPivot ? hoodPivot.axis : null); spinners[G.name] = { centre: ba.centre.map(v => +v.toFixed(1)), axis: ba.axis.map(v => +v.toFixed(4)), radiusMm: +ba.radius.toFixed(1), fit: +ba.score.toFixed(3), thin: pc.thin, long: pc.long }; }
 const swerve = {}; for (const G of groups.values()) { const m = /^swerve(\d)_steer$/.exec(G.name); if (m) { const wg = groups.get('swerve' + m[1] + '_wheel'); swerve[m[1]] = { steerCentre: pca(G).centre, wheel: wg ? pca(wg) : null }; } }
+
+// ---- game-frame geometry: everything the game spec and the renderer need, computed once from the CAD ----
+// CAD frame: +y front (intake side), +x right, +z up, mm. Game frame (m): intake side is -x, y up, left is +z, origin at the bumper centre on the floor.
+// game = ( -(y - cy), z, -(x - cx) ) / 1000, a proper rotation (no mirroring).
+const gm = (() => {
+  const bb = groups.get('bumper').box, cx = (bb[0] + bb[3]) / 2, cy = (bb[1] + bb[4]) / 2, M = p => [-(p[1] - cy) / 1000, p[2] / 1000, -(p[0] - cx) / 1000], D = d => [-d[1], d[2], -d[0]];
+  const r = (v, n = 4) => +v.toFixed(n), rv = (a, n) => a.map(v => r(v, n));
+  const out = { centreCad: [r(cx, 1), r(cy, 1)], note: 'game = (-(y-cy), z, -(x-cx)) / 1000' };
+  // swerve modules, named like the base robot's joints: name sign convention of the base: F -> +x, L -> -z
+  out.modules = Object.keys(swerve).map(k => { const w = swerve[k].wheel, p = M(w.centre), nm = (p[0] > 0 ? 'F' : 'B') + (p[2] < 0 ? 'L' : 'R'); return { k: +k, name: nm, steer: rv([p[0], 0, p[2]]), wheelHeight: r(p[1]), wheelAxis: rv(D(w.thin), 4) }; });
+  const tg = groups.get('turret'); const ring = P_RING;                                                  // turret ring centre in CAD (Big Pulley 3D Print)
+  const tp = M([ring[0], ring[1], 378]);
+  out.turret = { pivot: rv(tp) };
+  // shooter axle and the direction the ball leaves: from the axle toward the hood, flattened onto the floor plane and made perpendicular to the axle
+  const ax = hoodPivot.axis, ac = hoodPivot.centre, hb = groups.get('hood').box, hc = [(hb[0] + hb[3]) / 2, (hb[1] + hb[4]) / 2, (hb[2] + hb[5]) / 2];
+  let e = [hc[0] - ac[0], hc[1] - ac[1], 0]; const dot = e[0] * ax[0] + e[1] * ax[1]; e = [e[0] - dot * ax[0], e[1] - dot * ax[1], 0]; const el = Math.hypot(e[0], e[1]); e = e.map(v => v / el);
+  const eg = D(e), th0 = Math.atan2(-eg[2] * 0 + (-eg[2]), 1) ;                                          // placeholder, replaced below
+  // rotation about the vertical (game y) that sends the exit direction to +x (the base robot shoots out of its back at turret angle 0)
+  const exitG = [eg[0], eg[2]]; const ang = Math.atan2(exitG[1], exitG[0]);                               // angle of the exit direction in the x-z plane
+  // rotation by theta about y maps (x,z) -> (x cos + z sin, -x sin + z cos); we need it to send (cos a, sin a) to (1, 0): theta = a
+  const theta = ang;
+  const rot = (p, c) => { const dx = p[0] - c[0], dz = p[2] - c[2], co = Math.cos(theta), si = Math.sin(theta); return [c[0] + dx * co + dz * si, p[1], c[2] - dx * si + dz * co]; };
+  const axG = M(ac), axR = rot(axG, tp);
+  out.turret.alignDeg = r(theta * 180 / Math.PI, 3); out.turret.exitCad = rv(e, 4);
+  const rl = Object.keys(spinners).filter(n => /^hood_roller/.test(n)).map(n => spinners[n].centre), rc = [0, 1, 2].map(i => rl.reduce((a, c) => a + c[i], 0) / (rl.length || 1)), rcG = rot(M(rc), tp);
+  out.shooter = { rollersAligned: rv(rcG), axleGame: rv(axG), axleAligned: rv(axR), axisCad: rv(ax, 4), axisGame: rv(D(ax), 4) };
+  // four-bar intake: ends of the two arms (long axis in the y-z plane); pivot = the end nearer the robot
+  const arm = name => { const G = groups.get(name), pts = []; for (let i = 0; i < G.nv; i++) pts.push([G.pos[3 * i + 1], G.pos[3 * i + 2]]);
+    const c = [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length]; let sxx = 0, sxy = 0, syy = 0; for (const p of pts) { const dx = p[0] - c[0], dz = p[1] - c[1]; sxx += dx * dx; sxy += dx * dz; syy += dz * dz; }
+    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), u = [Math.cos(th), Math.sin(th)]; let lo = 1e9, hi = -1e9; for (const p of pts) { const t = (p[0] - c[0]) * u[0] + (p[1] - c[1]) * u[1]; lo = Math.min(lo, t); hi = Math.max(hi, t); }
+    const A = [c[0] + lo * u[0], c[1] + lo * u[1]], B = [c[0] + hi * u[0], c[1] + hi * u[1]]; const near = A[0] < B[0] ? [A, B] : [B, A]; return { pivot: rv(near[0], 1), tip: rv(near[1], 1), lengthMm: r(hi - lo, 1) }; };
+  out.fourbar = { upper: arm('intake_arm_upper'), lower: arm('intake_arm_lower'), stowDeg: 99.74, note: 'pivot/tip in CAD (y, z) mm; both arms rotate about the CAD x axis through the pivot' };
+  return out; })();
 console.log(`built in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${stats.parts} parts kept, ${stats.hw} hardware parts dropped, ${(stats.src / 1e6).toFixed(2)} M source tris -> ${(stats.out / 1e3).toFixed(0)} k`);
 // ---- write ----
-const meta = { partNames, hoodPivot, units: 'mm', frame: '+y front (intake side), +x right, +z up, floor z=0, origin at robot centre (CAD frame of V2 Assembly.glb)', spinners, swerve, groups: [] }; const chunks = []; let off = 0;
+const meta = { game: gm, partNames, hoodPivot, units: 'mm', frame: '+y front (intake side), +x right, +z up, floor z=0, origin at robot centre (CAD frame of V2 Assembly.glb)', spinners, swerve, groups: [] }; const chunks = []; let off = 0;
 for (const G of groups.values()) { const pos = Float32Array.from(G.pos), col = Uint8Array.from(G.col), mat = Uint8Array.from(G.mat), idx = Uint32Array.from(G.idx); const pad = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength); const p = (4 - b.length % 4) % 4; return p ? Buffer.concat([b, Buffer.alloc(p)]) : b; };
   const bp = pad(pos), bc = pad(col), bm = pad(mat), bi = pad(idx), bpid = pad(Uint16Array.from(G.pid)); meta.groups.push({ name: G.name, vertices: G.nv, triangles: idx.length / 3, parts: G.parts, box: G.box.map(v => +v.toFixed(1)), pos: off, col: off + bp.length, mat: off + bp.length + bc.length, idx: off + bp.length + bc.length + bm.length, pid: off + bp.length + bc.length + bm.length + bi.length }); chunks.push(bp, bc, bm, bi, bpid); off += bp.length + bc.length + bm.length + bi.length + bpid.length; }
 fs.writeFileSync(path.join(OUT, 'robot.bin'), Buffer.concat(chunks)); fs.writeFileSync(path.join(OUT, 'robot.json'), JSON.stringify(meta));

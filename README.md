@@ -52,6 +52,17 @@ $env:FRC_VISIBLE=1; node tools/frsim-preview.js   # open a Chrome window with NI
 
 The patcher finds game code by anchor text and stops with an error if the game updates and an anchor changes. It is built for one game build at a time.
 
+## Second robot: team 484 Roboforce "Bruiser"
+
+The same machinery adds Bruiser (a turret robot: 4-bar intake, hooded shooter, 4 swerve modules) from its public CAD (Chief Delphi release, Onshape export as one assembly GLB) and public code (GitLab, read for numbers).
+
+- `tools/robot-build-484.js <V2 Assembly.glb>` splits the assembly into mechanism groups (swerve, turret, hood, four-bar arms and front frame, spinning wheels and pulleys) and computes all game-frame geometry (module positions, turret pivot, shooter axle, the turn that aims the ball out of the back at yaw 0). Output: `mods/preview-484/robot.json|bin`.
+- `tools/viewer-484.html` (served with `node tools/preview-server.js 8803 mods/preview-484`) is a viewer with hover ids, turret, hood and steer sliders, for checking the split.
+- `mods/robot-overrides-484.json` holds the numbers: 105 lb, 4.42 m/s (the code's 14.5 ft/s), 8 balls/s out, 15 in, 360 degree turret, ~50 ball hopper. The physics base is 2056 "Desperate Measures" (a turret robot with the same bumper size); the module positions, turret pivot, shooter axle and hopper/feed lane are overridden from the CAD. Shot power uses 2056's proven table.
+- `mods/bruiser-render.js` draws the CAD in the game and drives it from the game's own joints (steer, wheel spin, turret yaw, hood, intake slide -> four-bar).
+
+Open items: the shot spread is a placeholder, the four-bar stowed pose is an estimate, and the hood direction is chosen so the hood rises as its angle grows.
+
 ## Chrome extension (diff version)
 
 `node tools/build-diff-extension.js` writes `mods/extension` (load unpacked). The extension does **not** contain the game's code. It carries only our edits (about 28 KB). For each of the five game files it patches, the extension swaps in a small stub. The stub downloads the real file from the site, applies the edits in your browser, and runs it. The build script checks that applying the edits to the original reproduces the patched file exactly.

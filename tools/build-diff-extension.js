@@ -77,6 +77,8 @@ for (const f of fs.readdirSync(PATCHED)) {
 }
 // model data (the team's CAD, full detail)
 for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', 'preview', f), path.join(OUT, 'files', f)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + f.replace(/\./g, '\\.') + '$', f, ['xmlhttprequest', 'other']); }
+// Team 484 Bruiser's model data (mods/preview-484, built by tools/robot-build-484.js) is served as /__nix/robot-484.json|bin
+for (const f of ['json', 'bin']) { const name = 'robot-484.' + f; fs.copyFileSync(path.join(root, 'mods', 'preview-484', 'robot.' + f), path.join(OUT, 'files', name)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + name.replace(/\./g, '\\.') + '$', name, ['xmlhttprequest', 'other']); }
 fs.copyFileSync(path.join(__dirname, 'nix-guard.js'), path.join(OUT, 'guard.js'));
 fs.writeFileSync(path.join(OUT, 'rules.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
