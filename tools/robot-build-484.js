@@ -49,7 +49,8 @@ function classify(path, name, bx) {
     if (/^Hooded Shooter/.test(sub)) {
       if (/^Rack$|Hood Plate|Hood 14t|Hood Gearys|Gear Cover/.test(name)) return 'hood';
       if (/^\d+ t flywheel$/.test(name)) return 'turret';                                // 105-tooth timing belts: they move with the turret but are not wheels
-      if (/Solid Urethane|Flywheel|flywheel/.test(name)) return spin('shooter_wheel');
+      if (/Solid Urethane/.test(name)) return spin('shooter_urethane');
+      if (/Flywheel|flywheel/.test(name)) return spin('shooter_wheel');
       if (/Sushi Roller/.test(name)) return spin('hood_roller');
       return 'turret'; }
     return bx[2] >= 370 ? 'turret' : 'body'; }
@@ -79,7 +80,7 @@ const t0 = Date.now();
 walk(g.scenes[g.scene || 0].nodes[0], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], []);
 // stable order so spinner numbering is repeatable: by position
 kept.sort((a, b) => a.bx[0] - b.bx[0] || a.bx[1] - b.bx[1] || a.bx[2] - b.bx[2]);
-const where = {};
+const where = {}; if (process.env.BELTS) for (const p of kept) if (/belt|t flywheel/i.test(p.nm)) console.log("belt", JSON.stringify(p.nm), "->", classify(p.path, p.nm, p.bx));
 for (const p of kept) { const gname = classify(p.path, p.nm, p.bx); where[gname] = (where[gname] || 0) + 1; const pr = meshData(p.mi); const glass = gname === 'glass'; addPart(grp(gname), pr, p.W, glass ? 1 : 0); }
 // ---- axes: principal axes of each spinner / swerve group from its vertices ----
 function pca(G) { const n = G.nv; let cx = 0, cy = 0, cz = 0; for (let i = 0; i < n; i++) { cx += G.pos[3 * i]; cy += G.pos[3 * i + 1]; cz += G.pos[3 * i + 2]; } cx /= n; cy /= n; cz /= n;
@@ -90,18 +91,12 @@ function pca(G) { const n = G.nv; let cx = 0, cy = 0, cz = 0; for (let i = 0; i 
   const ev = [0, 1, 2].map(i => ({ l: A[i][i], v: [V[0][i], V[1][i], V[2][i]] })).sort((a, b) => a.l - b.l);
   return { centre: [cx, cy, cz].map(v => +v.toFixed(1)), thin: ev[0].v.map(v => +v.toFixed(4)), long: ev[2].v.map(v => +v.toFixed(4)) }; }
 
-// ---- hood pivot: the hood rides a curved rack, so its axis is the centre of the arc. Fit a circle to the rack's vertices (in the plane of the arc). ----
+// ---- hood pivot: the hood rotates on the shooter axle = the common axis of the two 3-inch urethane wheels ----
 let hoodPivot = null;
-{ const pts = []; for (const p of kept) if (p.nm === 'Rack' && p.path.some(x => /Hooded Shooter/.test(x))) for (const pr of meshData(p.mi)) for (let i = 0; i < pr.pos.length; i += 3) { const x = pr.pos[i], y = pr.pos[i + 1], z = pr.pos[i + 2], W = p.W; pts.push([(W[0] * x + W[4] * y + W[8] * z + W[12]) * 1000, (W[1] * x + W[5] * y + W[9] * z + W[13]) * 1000, (W[2] * x + W[6] * y + W[10] * z + W[14]) * 1000]); }
-  if (pts.length > 20) { const G = { nv: pts.length, pos: pts.flat() }; const pc = pca(G), n = pc.thin; let u = pc.long; const w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
-    const c = pc.centre, q = pts.map(p => { const d = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]; return [d[0] * u[0] + d[1] * u[1] + d[2] * u[2], d[0] * w[0] + d[1] * w[1] + d[2] * w[2]]; });
-    // Kasa fit: x^2 + y^2 = 2ax + 2by + c
-    let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, sz1 = 0, sxz = 0, syz = 0, N = q.length; for (const [x, y] of q) { const z = x * x + y * y; sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; sz1 += z; sxz += x * z; syz += y * z; }
-    const det = (a, b, c1, d, e, f, g1, h, i) => a * (e * i - f * h) - b * (d * i - f * g1) + c1 * (d * h - e * g1), D = det(sxx, sxy, sx, sxy, syy, sy, sx, sy, N);
-    const A = det(sxz, sxy, sx, syz, syy, sy, sz1, sy, N) / D / 2 * 1, B2 = det(sxx, sxz, sx, sxy, syz, sy, sx, sz1, N) / D / 2, Cc = det(sxx, sxy, sxz, sxy, syy, syz, sx, sy, sz1) / D;
-    const r = Math.sqrt(Math.max(0, Cc + A * A + B2 * B2)), ctr = [c[0] + A * u[0] + B2 * w[0], c[1] + A * u[1] + B2 * w[1], c[2] + A * u[2] + B2 * w[2]];
-    hoodPivot = { centre: ctr.map(v => +v.toFixed(1)), axis: n, radiusMm: +r.toFixed(1), note: 'centre of the arc fitted to the Rack part; axis is the normal of its plane' }; console.log('hood pivot (rack arc centre):', JSON.stringify(hoodPivot)); } }
-const spinners = {}; for (const G of groups.values()) if (/^(shooter_wheel|hood_roller|intake_roller|agitator_wheel|kicker_wheel|bed_pulley|swerve\d_wheel)/.test(G.name)) spinners[G.name] = pca(G);
+{ const ws = [...groups.values()].filter(G => /^shooter_urethane/.test(G.name)).map(G => pca(G));
+  if (ws.length) { const c = [0, 1, 2].map(i => ws.reduce((q, w) => q + w.centre[i], 0) / ws.length), ref = ws[0].thin; let ax = [0, 0, 0]; for (const w of ws) { const sgn = (w.thin[0] * ref[0] + w.thin[1] * ref[1] + w.thin[2] * ref[2]) < 0 ? -1 : 1; for (let i = 0; i < 3; i++) ax[i] += sgn * w.thin[i]; } const L = Math.hypot(...ax); ax = ax.map(v => +(v / L).toFixed(4));
+    hoodPivot = { centre: c.map(v => +v.toFixed(1)), axis: ax, wheels: ws.map(w => w.centre), note: 'midpoint and common axis of the two 3-inch urethane wheels (the shooter axle)' }; console.log('hood pivot (shooter axle):', JSON.stringify(hoodPivot)); } }
+const spinners = {}; for (const G of groups.values()) if (/^(shooter_wheel|shooter_urethane|hood_roller|intake_roller|agitator_wheel|kicker_wheel|bed_pulley|swerve\d_wheel)/.test(G.name)) spinners[G.name] = pca(G);
 const swerve = {}; for (const G of groups.values()) { const m = /^swerve(\d)_steer$/.exec(G.name); if (m) { const wg = groups.get('swerve' + m[1] + '_wheel'); swerve[m[1]] = { steerCentre: pca(G).centre, wheel: wg ? pca(wg) : null }; } }
 console.log(`built in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${stats.parts} parts kept, ${stats.hw} hardware parts dropped, ${(stats.src / 1e6).toFixed(2)} M source tris -> ${(stats.out / 1e3).toFixed(0)} k`);
 // ---- write ----
