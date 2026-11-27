@@ -1,44 +1,28 @@
-// ---- auto-patch: wrap the game's module loader (globalThis.TURBOPACK) and patch each module's code as it registers ----
-// Rules: the newest published rules (fetched by the extension into data-nix-patches) if they suit this extension, else the bundled ones.
+// ---- physics worker: the game starts it from its own small loader script; start it with our patch hook in front so the
+// modules it loads (the roster among them) are patched too. The loader's steps are repeated here with full URLs. ----
 (function () {
   'use strict';
-  if (window.__nixHook) return; window.__nixHook = 1;
-  var AP = window.__nixAutoPatch || (typeof __nixAutoPatch !== 'undefined' ? __nixAutoPatch : null);
-  var S = window.__nixMods = window.__nixMods || { chunks: {}, models: {}, errors: [] };
-  var VER = (typeof __nixBundled !== 'undefined' && __nixBundled.ext) || '0';
-  var cmp = function (a, b) { a = String(a).split('.').map(Number); b = String(b).split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); } return 0; };
-  var rules = null, off = false; try { off = localStorage.getItem('nixModsOff') === '1'; } catch (e) { }
-  if (off) { S.rules = 'off (mod menu)'; return; }
-  var pick = function () {
-    if (rules) return rules;
-    var r = typeof __nixBundled !== 'undefined' ? __nixBundled : null, src = 'bundled';
-    try { var a = document.documentElement && document.documentElement.getAttribute('data-nix-patches'); if (a) { var q = JSON.parse(a); if (q && q.format === 1 && Array.isArray(q.sets) && cmp(q.ext, VER) === 0) { r = q; src = 'published'; } } } catch (e) { }
-    rules = r; if (r) { S.rules = src + ' (game build ' + String(r.build).slice(0, 8) + ')'; S.expected = r.sets.map(function (s) { return s.label; }); r.sets.forEach(function (s) { s.done = {}; s.modes = []; }); }
-    return r;
+  var OW = window.Worker; if (!OW || OW.__nixWrapped || typeof __nixWorkerSrc === 'undefined') return;
+  var boot = function (u) {
+    return '(function(){var o=new URL(' + JSON.stringify(u) + '),e=o.searchParams.get("params");if(!e&&o.hash.indexOf("#params=")===0)e=decodeURIComponent(o.hash.slice(8));if(!e)throw new Error("Missing worker bootstrap config");' +
+      'var i=JSON.parse(e),n=function(r){return typeof i[r]==="string"?i[r]:""},t=Array.isArray(i[0])?i[0]:[],abs=function(p){return new URL(p,o.origin).toString()},a=t.length>0?t.shift():void 0;' +
+      'Object.assign(self,{TURBOPACK_NEXT_CHUNK_URLS:t,TURBOPACK_ASSET_SUFFIX:n(1),TURBOPACK_CHUNK_BASE_PATH:new URL(n(2)||"/_next/",o.origin).toString(),NEXT_DEPLOYMENT_ID:n(3),NEXT_CLIENT_ASSET_SUFFIX:n(4)});' +
+      'if(t.length>0||a){var l=t.map(abs);t.reverse();if(a)l.push(abs(a));importScripts.apply(self,l);}})();';
   };
-  var patchFn = function (fn) {
-    var R = pick(); if (!R || !AP) return fn;
-    var src; try { src = Function.prototype.toString.call(fn); } catch (e) { return fn; }
-    var out = src, any = false;
-    R.sets.forEach(function (s) {
-      if (Object.keys(s.done).length === s.edits.length) return;
-      var res = AP.applyAll(out, s.edits, s.done); if (!res) return;
-      res.found.forEach(function (k) { s.done[k] = 1; }); s.modes = s.modes.concat(res.modes); out = res.out; any = true;
-      if (Object.keys(s.done).length === s.edits.length) S.chunks[s.label] = 'patched' + (s.modes.indexOf('fuzzy') >= 0 ? ' (by shape)' : '');
-    });
-    if (!any) return fn;
-    try { return (0, eval)('(' + out + ')\n//# sourceURL=nix-patched-module'); } catch (e) { S.errors.push('a patched module did not compile: ' + String(e && e.message || e)); return fn; }
+  var W = function (url, opts) {
+    var u = String(url && url.href ? url.href : url);
+    try {
+      if (/turbopack-worker-[\w-]+\.js/.test(u) && !(opts && opts.type === 'module')) {
+        var abs = new URL(u, location.href).toString(), R = window.__nixPickRules ? window.__nixPickRules() : null;
+        if (R || window.__nixRulesOff) {
+          var code = 'self.__nixRules=' + JSON.stringify(R || null) + ';self.__nixRulesSrc=' + JSON.stringify(window.__nixRulesSrc || 'bundled') + ';self.__nixRulesOff=' + (window.__nixRulesOff ? 1 : 0) + ';\n' + __nixWorkerSrc + '\n' + boot(abs);
+          var w = new OW(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), opts); w.addEventListener('error', function (e) { try { window.__nixMods.errors.push('physics worker: ' + (e.message || 'failed to start') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); } catch (x) { } }); return w;
+        }
+      }
+    } catch (e) { try { (window.__nixMods.errors || []).push('worker patch: ' + String(e && e.message || e)); } catch (x) { } }
+    return new OW(url, opts);
   };
-  var fix = function (chunk) { if (Array.isArray(chunk)) for (var i = 0; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i] = patchFn(chunk[i]); return chunk; };
-  var wrap = function (v) {
-    if (!v || v.__nixWrapped) return v;
-    if (Array.isArray(v)) v.forEach(fix);
-    var op = v.push; if (typeof op !== 'function') return v;
-    try { Object.defineProperty(v, 'push', { configurable: true, writable: true, value: function () { for (var i = 0; i < arguments.length; i++) fix(arguments[i]); return op.apply(this, arguments); } }); Object.defineProperty(v, '__nixWrapped', { value: 1 }); } catch (e) { }
-    return v;
-  };
-  var cur = wrap(window.TURBOPACK || []);
-  try { Object.defineProperty(window, 'TURBOPACK', { configurable: true, get: function () { return cur; }, set: function (v) { cur = wrap(v); } }); } catch (e) { S.errors.push('could not hook the module loader'); }
+  W.prototype = OW.prototype; W.__nixWrapped = 1; window.Worker = W;
 })();
 
 // NIX mod safety guard (runs in the page before the game). Once NIX is in use it stops anything that could send a result off the machine, and it hides the NIX card on screens that look like multiplayer or ranked (a text heuristic, not tested against the real multiplayer screen).
@@ -103,7 +87,8 @@
     const make = () => {
       if (el) { if (!el.isConnected && document.documentElement) document.documentElement.appendChild(el); if (rb && !rb.isConnected && document.documentElement) document.documentElement.appendChild(rb); return; }                  // React re-renders can drop foreign nodes: put it back
       if (!document.documentElement) return;
-      el = document.createElement('div'); el.id = 'nix-mods-badge'; el.style.cssText = 'position:fixed;top:6px;left:12px;z-index:2147483647;font:600 11px/1 system-ui,Segoe UI,sans-serif;padding:5px 10px;border-radius:999px;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.35)';
+      try { var xid = document.documentElement.getAttribute('data-nix-ext-id'); if (xid && !document.getElementById('nix-mods-font')) { var fs_ = document.createElement('style'); fs_.id = 'nix-mods-font'; fs_.textContent = '@font-face{font-family:"NixArchivo";src:url(chrome-extension://' + xid + '/fonts/archivo.woff2) format("woff2");font-weight:100 900}'; document.documentElement.appendChild(fs_); } } catch (e) { }
+      el = document.createElement('div'); el.id = 'nix-mods-badge'; el.style.cssText = 'position:fixed;top:6px;left:12px;z-index:2147483647;font:600 11px/1 NixArchivo,system-ui,Segoe UI,sans-serif;letter-spacing:.01em;padding:5px 11px;border-radius:999px;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.35)';
       el.addEventListener('click', () => { open = !open; render(); });
       document.documentElement.appendChild(el);
       rb = document.createElement('div'); rb.id = 'nix-mods-retry'; rb.textContent = '↻'; rb.title = 'Retry the mods (reloads the page)';
@@ -122,12 +107,13 @@
     const render = () => {
       make(); if (!el) return; const s = state(), c = COL[s.k];
       el.textContent = (s.k === 'ok' ? '✓ ' : s.k === 'bad' ? '⚠ ' : '') + s.t; el.style.background = c[0]; el.style.borderColor = c[1]; el.style.color = c[2];
-      if (open) { if (!box) { box = document.createElement('pre'); box.style.cssText = 'position:fixed;z-index:2147483647;margin:0;max-width:520px;white-space:pre-wrap;font:12px/1.45 ui-monospace,Consolas,monospace;padding:10px 12px;border-radius:8px;background:#10141a;color:#e8ecf2;border:1px solid #3a4658;box-shadow:0 4px 16px rgba(0,0,0,.5)'; document.documentElement.appendChild(box); } if (!box.isConnected) document.documentElement.appendChild(box); box.textContent = s.d.join('\n'); box.style.display = 'block'; } else if (box) box.style.display = 'none';
+      if (open) { if (!box) { box = document.createElement('pre'); box.style.cssText = 'position:fixed;z-index:2147483647;margin:0;max-width:520px;white-space:pre-wrap;font:12px/1.5 NixArchivo,system-ui,sans-serif;padding:10px 13px;border-radius:10px;background:#10141a;color:#e8ecf2;border:1px solid #3a4658;box-shadow:0 4px 16px rgba(0,0,0,.5)'; document.documentElement.appendChild(box); } if (!box.isConnected) document.documentElement.appendChild(box); box.textContent = s.d.join('\n'); box.style.display = 'block'; } else if (box) box.style.display = 'none';
       try { document.documentElement.setAttribute('data-nix-status', JSON.stringify({ k: s.k, t: s.t, d: s.d })); } catch (e) { }
       const show = cfg().badge !== false; el.style.display = show ? '' : 'none'; if (rb) rb.style.display = show ? 'flex' : 'none'; if (!show && box) box.style.display = 'none';
       place();
     };
-    const tick = () => { try { render(); } catch (e) { } };
+    const font = () => { try { var xid = document.documentElement.getAttribute('data-nix-ext-id'); if (xid && !document.getElementById('nix-mods-font')) { var st = document.createElement('style'); st.id = 'nix-mods-font'; st.textContent = '@font-face{font-family:"NixArchivo";src:url(chrome-extension://' + xid + '/fonts/archivo.woff2) format("woff2");font-weight:100 900}'; document.documentElement.appendChild(st); } } catch (e) { } };
+    const tick = () => { try { font(); render(); } catch (e) { } };
     setInterval(tick, 1000); document.addEventListener('DOMContentLoaded', tick); tick();
   } catch (e) { }
 })();

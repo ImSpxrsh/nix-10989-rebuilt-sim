@@ -88,8 +88,9 @@ total = JSON.stringify(patches).length;
 for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', 'preview', f), path.join(OUT, 'files', f)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + f.replace(/\./g, '\\.') + '$', f, ['xmlhttprequest', 'other']); }
 // Team 484 Bruiser's model data (mods/preview-484, built by tools/robot-build-484.js) is served as /__nix/robot-484.json|bin
 for (const tm of process.env.NO293 ? ['484'] : ['484', '293']) for (const f of ['json', 'bin']) { const name = 'robot-' + tm + '.' + f; fs.copyFileSync(path.join(root, 'mods', 'preview-' + tm, 'robot.' + f), path.join(OUT, 'files', name)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + name.replace(/\./g, '\\.') + '$', name, ['xmlhttprequest', 'other']); }
-fs.writeFileSync(path.join(OUT, 'guard.js'), 'var __nixBundled = ' + JSON.stringify(patches) + ';\n' + fs.readFileSync(path.join(__dirname, 'ext-autopatch.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'nix-guard.js'), 'utf8'));
+{ const eng = fs.readFileSync(path.join(__dirname, 'ext-autopatch.js'), 'utf8'), hook = fs.readFileSync(path.join(__dirname, 'ext-hook.js'), 'utf8'); fs.writeFileSync(path.join(OUT, 'guard.js'), 'var __nixBundled = ' + JSON.stringify(patches) + ';\n' + eng + '\n' + hook + '\nvar __nixWorkerSrc = ' + JSON.stringify(eng + '\n' + hook) + ';\n' + fs.readFileSync(path.join(__dirname, 'nix-guard.js'), 'utf8')); }
 for (const [from, to] of [['ext-bridge.js', 'bridge.js'], ['ext-popup.html', 'popup.html'], ['ext-popup.js', 'popup.js']]) fs.copyFileSync(path.join(__dirname, from), path.join(OUT, to));
+fs.mkdirSync(path.join(OUT, 'fonts'), { recursive: true }); for (const ff of fs.readdirSync(path.join(__dirname, 'fonts'))) fs.copyFileSync(path.join(__dirname, 'fonts', ff), path.join(OUT, 'fonts', ff));   // Inter, Space Grotesk, JetBrains Mono (OFL) for the mod menu
 fs.writeFileSync(path.join(OUT, 'rules.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
   manifest_version: 3, name: process.env.NO293 ? 'FRS Mods: Phoenix (10989) and Bruiser (484)' : 'FRS Mods: Phoenix (10989), Bruiser (484) and SPIKE (293)', version: VERSION,
@@ -98,7 +99,7 @@ fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
   action: { default_title: 'FRS Mods', default_popup: 'popup.html' },
   permissions: ['declarativeNetRequest', 'storage', 'scripting'], host_permissions: ['https://rebuilt.frsim.com/*'],
   declarative_net_request: { rule_resources: [{ id: 'nix', enabled: true, path: 'rules.json' }] },
-  web_accessible_resources: [{ resources: ['files/*'], matches: ['https://rebuilt.frsim.com/*'] }]
+  web_accessible_resources: [{ resources: ['files/*', 'fonts/*'], matches: ['https://rebuilt.frsim.com/*'] }]
 }, null, 1));
 fs.writeFileSync(path.join(OUT, 'README.txt'), `Built for game build ${build}.\nLoad unpacked in chrome://extensions. Do not submit scores with the modded robot.\nContains only edits to the game's files (no copy of them); the files are downloaded from the site and patched in the browser.\n`);
 console.log('extension in', OUT, '|', rules.length, 'rules | patch rules', (total / 1024).toFixed(0), 'KB | build', build.slice(0, 8));
