@@ -8,7 +8,7 @@
     var s = await load();
     ['badge', 'phoenix', 'bruiser', 'spike'].forEach(function (k) { $(k).checked = s[k] !== false; $(k).onchange = function () { s[k] = $(k).checked; save(s); }; });
     var en = await chrome.declarativeNetRequest.getEnabledRulesets(); $('master').checked = en.indexOf('nix') >= 0;
-    $('master').onchange = async function () { await chrome.declarativeNetRequest.updateEnabledRulesets($('master').checked ? { enableRulesetIds: ['nix'] } : { disableRulesetIds: ['nix'] }); setStatus($('master').checked ? 'warn' : 'warn', $('master').checked ? 'Mods on: reload the page to apply' : 'Mods off: reload the page to apply', ''); };
+    $('master').onchange = async function () { await chrome.declarativeNetRequest.updateEnabledRulesets($('master').checked ? { enableRulesetIds: ['nix'] } : { disableRulesetIds: ['nix'] }); try { var cs = (await chrome.storage.local.get('nixSettings')).nixSettings || {}; cs.mods = $('master').checked; await chrome.storage.local.set({ nixSettings: cs }); } catch (e) { } setStatus($('master').checked ? 'warn' : 'warn', $('master').checked ? 'Mods on: reload the page to apply' : 'Mods off: reload the page to apply', ''); };
     var t = await tab();
     $('reload').onclick = function () { if (t && SITE.test(t.url || '')) chrome.tabs.reload(t.id, { bypassCache: true }); else chrome.tabs.create({ url: 'https://rebuilt.frsim.com/' }); window.close(); };
     $('open').onclick = function () { chrome.tabs.create({ url: 'https://rebuilt.frsim.com/' }); window.close(); };

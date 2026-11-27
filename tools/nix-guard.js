@@ -7,7 +7,8 @@
   var S = window.__nixMods = window.__nixMods || { chunks: {}, models: {}, errors: [] };
   var VER = (typeof __nixBundled !== 'undefined' && __nixBundled.ext) || '0';
   var cmp = function (a, b) { a = String(a).split('.').map(Number); b = String(b).split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); } return 0; };
-  var rules = null;
+  var rules = null, off = false; try { off = localStorage.getItem('nixModsOff') === '1'; } catch (e) { }
+  if (off) { S.rules = 'off (mod menu)'; return; }
   var pick = function () {
     if (rules) return rules;
     var r = typeof __nixBundled !== 'undefined' ? __nixBundled : null, src = 'bundled';

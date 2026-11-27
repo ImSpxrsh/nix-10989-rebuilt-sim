@@ -75,16 +75,25 @@ Corner turret over a Dye Rotor (spinning-fin hopper floor), sliding-element hood
 
 Open items: the robot name ("SPIKE 293") and mass are placeholders. The intake stow angle (75°) is an estimate. The hood swing is 20°. The bumper outline is 1323's. The extension popup has no hide switch for 293 yet.
 
-## Chrome extension (diff version)
+## Chrome extension
 
-`node tools/build-diff-extension.js` writes `mods/extension` (load unpacked). The extension does **not** contain the game's code. It carries only our edits (about 28 KB). For each of the five game files it patches, the extension swaps in a small stub. The stub downloads the real file from the site, applies the edits in your browser, and runs it. The build script checks that applying the edits to the original reproduces the patched file exactly.
+Build everything with one command:
 
-If the site updates and an edit can no longer be found exactly once, the stub runs that file unmodified and logs a warning, so the game still works and NIX is just missing. The model data is the full 56 MB build.
+- `node tools/build-all.js` builds the local extension with every robot into `mods/extension` (load unpacked).
+- `node tools/build-all.js --release 0.5.1 --no293` makes a release: it also writes `dist/patches.json` and packs `mods/nix-extension.zip` and `mods/extension.crx` (`tools/package-ext.js`). The published releases leave SPIKE (293) out for now. Commit and push `dist/patches.json`, then attach the zip and crx to a GitHub release.
 
-`node tools/open-with-extension.js` opens a visible Edge window (throwaway profile) with the extension loaded from the command line and prints the badge text; current Chrome blocks command-line loading but Edge 158 allows it. With the live site this showed "Mods loaded successfully" and all five game files patched. The fallback (a changed game) was tested in a local session.
+The extension does **not** contain the game's code, only our edits. In the page, `guard.js` hooks the game's module loader (`globalThis.TURBOPACK`) and patches each module as it registers, so file names don't matter. Each edit is tried as exact text first and then by shape (`tools/ext-autopatch.js`: short minified names become wildcards), so small game updates that only rename variables keep working. Today's edits were checked against the previous game build and all of them were found. Anything that can't be found leaves the game unmodified, and the status pill says which part.
+
+Updates come in three levels:
+
+1. **Small game updates:** nothing to do, the shape matching handles renames.
+2. **Patch fixes:** rebuild with `--release` at the **same** version and push `dist/patches.json`. Installed extensions fetch it from GitHub (at most every 30 minutes) and use it on the next page load, as long as it was built for their version.
+3. **Breaking changes** (new robots, model files, big game rewrites): make a new release with a higher version. The status pill turns yellow and links to it.
+
+`node tools/check-frs.js` opens Edge with the extension on the live site and prints the status pill.
 ### Mod menu and retry button
 
-The extension's toolbar icon opens a small **mod menu** (`tools/ext-popup.html`): the status of the open FRS tab, a master "Mods on" switch (turns the redirect rules off for the unmodified game, applies after a reload), per-robot switches that hide Phoenix or Bruiser in the robot picker, a switch for the status badge, a locked "Result guard" row, Reload page and Open FRS. Its settings are carried into the page by `tools/ext-bridge.js`. Next to the status badge on the page there is a **↻ retry** button that reloads the page and tries the mods again. `node tools/check-menu.js` opens a window and checks the badge, the retry button, the popup and a switch.
+The extension's toolbar icon opens a small **mod menu** (`tools/ext-popup.html`): the status of the open FRS tab, a master "Mods on" switch (off leaves the game unmodified, applies after a reload), per-robot switches that hide Phoenix or Bruiser in the robot picker, a switch for the status badge, a locked "Result guard" row, Reload page and Open FRS. Its settings are carried into the page by `tools/ext-bridge.js`. Next to the status badge on the page there is a **↻ retry** button that reloads the page and tries the mods again. `node tools/check-menu.js` opens a window and checks the badge, the retry button, the popup and a switch.
 
 ### Safety guard
 
