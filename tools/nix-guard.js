@@ -6,7 +6,7 @@
   var boot = function (u) {
     return '(function(){var o=new URL(' + JSON.stringify(u) + '),e=o.searchParams.get("params");if(!e&&o.hash.indexOf("#params=")===0)e=decodeURIComponent(o.hash.slice(8));if(!e)throw new Error("Missing worker bootstrap config");' +
       'var i=JSON.parse(e),n=function(r){return typeof i[r]==="string"?i[r]:""},t=Array.isArray(i[0])?i[0]:[],abs=function(p){return new URL(p,o.origin).toString()},a=t.length>0?t.shift():void 0;' +
-      'Object.assign(self,{TURBOPACK_NEXT_CHUNK_URLS:t,TURBOPACK_ASSET_SUFFIX:n(1),TURBOPACK_CHUNK_BASE_PATH:new URL(n(2)||"/_next/",o.origin).toString(),NEXT_DEPLOYMENT_ID:n(3),NEXT_CLIENT_ASSET_SUFFIX:n(4)});' +
+      'Object.assign(self,{TURBOPACK_NEXT_CHUNK_URLS:t,TURBOPACK_ASSET_SUFFIX:n(1),TURBOPACK_CHUNK_BASE_PATH:n(2),NEXT_DEPLOYMENT_ID:n(3),NEXT_CLIENT_ASSET_SUFFIX:n(4)});' +
       'if(t.length>0||a){var l=t.map(abs);t.reverse();if(a)l.push(abs(a));importScripts.apply(self,l);}})();';
   };
   var W = function (url, opts) {
