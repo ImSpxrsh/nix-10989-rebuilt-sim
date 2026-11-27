@@ -79,8 +79,8 @@ function nixRange(t) {
   const helper = 'globalThis.__nixShot=function(e,k){if(e&&(e.team===484||e.team===293))globalThis.__nixActive=true;if(!e||e.team!==10989)return 0;globalThis.__nixActive=true;var hx=(e.alliance=="blue"?-1:1)*' + R.hubX + ',d=Math.hypot(e.pos[0]-hx,e.pos[2]);globalThis.__nixDist=d;var u=Math.min(1,Math.max(0,(d-' + R.fromM + ')/(' + R.maxM + '-' + R.fromM + ')));return u};';
   const f1 = 'turn:s,intake:m,score:w,', f2 = '{input:{x:n,y:a,';
   const IA = /\{input:\{x:n,y:a,turn:s,intake:m,score:(\w),/g, hits = t.match(IA) || []; if (hits.length !== 1) throw new Error('range patch: input anchor found ' + hits.length + ' times');   // the score variable's name changes between builds
-  t = t.replace(IA, (m0, v) => '{input:{x:n,y:a,turn:s,intake:m,score:' + v + '&&!(performance.now()%600/600>1-.6*globalThis.__nixShot(e,"u")),');
-  return helper + ';' + t;
+  t = t.replace(IA, (m0, v) => '{input:{x:n,y:a,turn:s,intake:m,score:' + v + '&&!(performance.now()%600/600>1-.6*(globalThis.__nixShot||(' + helper.replace(/;$/, '') + '))(e,"u")),');   // defined inline so the edit stays inside the module
+  return t;
 }
 
 // Team 10989's shot power stops growing at range.maxM: its brain is 2910's program, whose shot rpm is a table of distance to the hub. Past maxM the rpm stays at the maxM value, so far shots fall short.

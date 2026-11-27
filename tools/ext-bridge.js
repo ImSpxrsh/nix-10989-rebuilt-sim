@@ -10,3 +10,22 @@
   } catch (e) { }
   setInterval(apply, 1000);
 })();
+
+// ---- published patch rules and release check (GitHub, at most every 30 minutes) ----
+// The rules (dist/patches.json in the repo) are used on the next page load when they were built for this extension version;
+// a newer release (new robots, a game rewrite) is shown on the status pill as "update available".
+(function () {
+  var REPO = 'vrobot-2/nix-10989-rebuilt-sim', RAW = 'https://raw.githubusercontent.com/' + REPO + '/master/dist/patches.json', API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
+  var ver = chrome.runtime.getManifest().version;
+  var cmp = function (a, b) { a = String(a).replace(/^v/, '').split('.').map(Number); b = String(b).replace(/^v/, '').split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); } return 0; };
+  var put = function (name, v) { try { var h = document.documentElement; if (v == null) h.removeAttribute(name); else if (h.getAttribute(name) !== v) h.setAttribute(name, v); } catch (e) { } };
+  chrome.storage.local.get(['nixPatches', 'nixUpdate', 'nixChecked'], function (r) {
+    if (r.nixPatches && r.nixPatches.ext === ver) put('data-nix-patches', JSON.stringify(r.nixPatches));
+    if (r.nixUpdate && cmp(r.nixUpdate.tag, ver) > 0) put('data-nix-update', JSON.stringify(r.nixUpdate));
+    setInterval(function () { if (r.nixPatches && r.nixPatches.ext === ver) put('data-nix-patches', JSON.stringify(r.nixPatches)); if (r.nixUpdate && cmp(r.nixUpdate.tag, ver) > 0) put('data-nix-update', JSON.stringify(r.nixUpdate)); }, 1000);
+    if (r.nixChecked && Date.now() - r.nixChecked < 30 * 60 * 1000) return;
+    chrome.storage.local.set({ nixChecked: Date.now() });
+    fetch(RAW, { cache: 'no-store' }).then(function (x) { return x.ok ? x.json() : null; }).then(function (p) { if (p && p.format === 1 && p.ext === ver && Array.isArray(p.sets)) chrome.storage.local.set({ nixPatches: p }); }).catch(function () { });
+    fetch(API, { headers: { Accept: 'application/vnd.github+json' } }).then(function (x) { return x.ok ? x.json() : null; }).then(function (j) { if (j && j.tag_name) chrome.storage.local.set({ nixUpdate: { tag: j.tag_name, url: j.html_url } }); }).catch(function () { });
+  });
+})();

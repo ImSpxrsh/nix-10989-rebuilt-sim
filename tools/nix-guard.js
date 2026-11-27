@@ -1,3 +1,45 @@
+// ---- auto-patch: wrap the game's module loader (globalThis.TURBOPACK) and patch each module's code as it registers ----
+// Rules: the newest published rules (fetched by the extension into data-nix-patches) if they suit this extension, else the bundled ones.
+(function () {
+  'use strict';
+  if (window.__nixHook) return; window.__nixHook = 1;
+  var AP = window.__nixAutoPatch || (typeof __nixAutoPatch !== 'undefined' ? __nixAutoPatch : null);
+  var S = window.__nixMods = window.__nixMods || { chunks: {}, models: {}, errors: [] };
+  var VER = (typeof __nixBundled !== 'undefined' && __nixBundled.ext) || '0';
+  var cmp = function (a, b) { a = String(a).split('.').map(Number); b = String(b).split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); } return 0; };
+  var rules = null;
+  var pick = function () {
+    if (rules) return rules;
+    var r = typeof __nixBundled !== 'undefined' ? __nixBundled : null, src = 'bundled';
+    try { var a = document.documentElement && document.documentElement.getAttribute('data-nix-patches'); if (a) { var q = JSON.parse(a); if (q && q.format === 1 && Array.isArray(q.sets) && cmp(q.ext, VER) === 0) { r = q; src = 'published'; } } } catch (e) { }
+    rules = r; if (r) { S.rules = src + ' (game build ' + String(r.build).slice(0, 8) + ')'; S.expected = r.sets.map(function (s) { return s.label; }); r.sets.forEach(function (s) { s.done = {}; s.modes = []; }); }
+    return r;
+  };
+  var patchFn = function (fn) {
+    var R = pick(); if (!R || !AP) return fn;
+    var src; try { src = Function.prototype.toString.call(fn); } catch (e) { return fn; }
+    var out = src, any = false;
+    R.sets.forEach(function (s) {
+      if (Object.keys(s.done).length === s.edits.length) return;
+      var res = AP.applyAll(out, s.edits, s.done); if (!res) return;
+      res.found.forEach(function (k) { s.done[k] = 1; }); s.modes = s.modes.concat(res.modes); out = res.out; any = true;
+      if (Object.keys(s.done).length === s.edits.length) S.chunks[s.label] = 'patched' + (s.modes.indexOf('fuzzy') >= 0 ? ' (by shape)' : '');
+    });
+    if (!any) return fn;
+    try { return (0, eval)('(' + out + ')\n//# sourceURL=nix-patched-module'); } catch (e) { S.errors.push('a patched module did not compile: ' + String(e && e.message || e)); return fn; }
+  };
+  var fix = function (chunk) { if (Array.isArray(chunk)) for (var i = 0; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i] = patchFn(chunk[i]); return chunk; };
+  var wrap = function (v) {
+    if (!v || v.__nixWrapped) return v;
+    if (Array.isArray(v)) v.forEach(fix);
+    var op = v.push; if (typeof op !== 'function') return v;
+    try { Object.defineProperty(v, 'push', { configurable: true, writable: true, value: function () { for (var i = 0; i < arguments.length; i++) fix(arguments[i]); return op.apply(this, arguments); } }); Object.defineProperty(v, '__nixWrapped', { value: 1 }); } catch (e) { }
+    return v;
+  };
+  var cur = wrap(window.TURBOPACK || []);
+  try { Object.defineProperty(window, 'TURBOPACK', { configurable: true, get: function () { return cur; }, set: function (v) { cur = wrap(v); } }); } catch (e) { S.errors.push('could not hook the module loader'); }
+})();
+
 // NIX mod safety guard (runs in the page before the game). Once NIX is in use it stops anything that could send a result off the machine, and it hides the NIX card on screens that look like multiplayer or ranked (a text heuristic, not tested against the real multiplayer screen).
 (function () {
   'use strict';
@@ -40,16 +82,20 @@
     const start = Date.now(); let el = null, open = false;
     const COL = { ok: ['#0f3d24', '#1f8f55', '#b8f5d2'], bad: ['#4a1414', '#c0392b', '#ffd0cb'], warn: ['#4a3a10', '#c99a1c', '#ffe9a8'], wait: ['#1d2430', '#4a5568', '#cbd5e1'] };
     const state = () => {
-      const S = window.__nixMods || { chunks: {}, models: {}, errors: [] }, ch = Object.entries(S.chunks || {}), badC = ch.filter(e => e[1] !== 'patched'), md = Object.entries(S.models || {}), badM = md.filter(e => e[1] !== 'ok'), errs = S.errors || [];
+      const S = window.__nixMods || { chunks: {}, models: {}, errors: [] }, ch = Object.entries(S.chunks || {}), badC = ch.filter(e => !/^patched/.test(e[1])), md = Object.entries(S.models || {}), badM = md.filter(e => e[1] !== 'ok'), errs = S.errors || [];
       const lines = [];
-      ch.forEach(e => lines.push((e[1] === 'patched' ? 'OK    ' : 'ERROR ') + e[0] + (e[1] === 'patched' ? '' : ' - ' + e[1])));
+      ch.forEach(e => lines.push((/^patched/.test(e[1]) ? 'OK    ' : 'ERROR ') + e[0] + (/^patched/.test(e[1]) ? '' : ' - ' + e[1])));
       md.forEach(e => lines.push((e[1] === 'ok' ? 'OK    ' : 'ERROR ') + 'model ' + e[0] + (e[1] === 'ok' ? '' : ' - ' + e[1])));
       errs.forEach(e => lines.push('ERROR ' + e));
+      const miss = (S.expected || []).filter(n => !S.chunks[n]); if (miss.length && Date.now() - start > 12000) miss.forEach(n => { badC.push([n, 'not found: the game changed']); lines.push('ERROR ' + n + ' - not found: the game changed'); });
+      if (S.rules) lines.push('rules: ' + S.rules);
+      let up = null; try { up = JSON.parse(document.documentElement.getAttribute('data-nix-update') || 'null'); } catch (e) { }
+      if (up && up.tag) lines.push('UPDATE ' + up.tag + ' available: ' + up.url);
       if (badC.length || badM.length || errs.length) {
-        const why = badC.length && /changed/.test(String(badC[0][1])) ? 'the game was updated' : 'see details';
+        const why = badC.length && /changed/.test(String(badC[0][1])) ? 'the game was updated' + (up && up.tag ? ', update ' + up.tag + ' available' : '') : 'see details';
         return { k: 'bad', t: 'Mods error: ' + why, d: lines };
       }
-      if (ch.length) return { k: 'ok', t: 'Mods loaded successfully', d: lines };
+      if (ch.length) return { k: up && up.tag ? 'warn' : 'ok', t: up && up.tag ? 'Mods loaded, update ' + up.tag + ' available' : 'Mods loaded successfully', d: lines };
       if (Date.now() - start > 8000) return { k: 'warn', t: 'Mods not active', d: ['The extension is on but none of the game files were patched.', 'Try reloading the page, or check chrome://extensions.'] };
       return { k: 'wait', t: 'Loading mods...', d: ['Waiting for the game files.'] };
     };

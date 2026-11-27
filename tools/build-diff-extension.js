@@ -9,7 +9,7 @@
 //  3. In the extension, the chunk's URL is redirected to a tiny stub. The stub downloads the REAL chunk from the site,
 //     applies the edits in the browser, and runs the result. If any edit cannot be found exactly once, the stub runs the
 //     original chunk unchanged and logs a warning (the game still works, NIX is just missing).
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), vm = require('vm'), AP = require('./ext-autopatch');
 const root = path.join(__dirname, '..');
 const SRC = path.join(root, process.env.SRC_DIR || 'site-js-live'), PATCHED = path.join(root, 'mods', 'patched');
 const OUT = path.join(root, 'mods', 'extension'), STUBS = path.join(root, 'mods', 'stubs');
@@ -70,31 +70,44 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.rmSync(STUBS, { recursive: 
 fs.mkdirSync(path.join(OUT, 'files'), { recursive: true }); fs.mkdirSync(STUBS, { recursive: true });
 const rules = []; let id = 1, total = 0;
 const rule = (regex, file, types) => rules.push({ id: id++, priority: 1, action: { type: 'redirect', redirect: { extensionPath: '/files/' + file } }, condition: { regexFilter: regex, resourceTypes: types, requestDomains: ['rebuilt.frsim.com'] } });
+// load a chunk the way the browser does and return its module functions' sources
+const factories = text => { const box = { TURBOPACK: [] }; box.globalThis = box; vm.runInNewContext(text, box); const out = []; for (const c of box.TURBOPACK) for (const x of c) if (typeof x === 'function') out.push(x.toString()); return out; };
+const VERSION = process.env.EXT_VERSION || '0.5.0', sets = [];
 for (const f of fs.readdirSync(PATCHED)) {
   const a = fs.readFileSync(path.join(SRC, f), 'utf8'), b = fs.readFileSync(path.join(PATCHED, f), 'utf8');
   const edits = contexted(a, diff(a, b));
   if (apply(a, edits) !== b) throw new Error(f + ': applying the edits to the original does not give the patched file');
-  const stub = ENGINE.replace('__NAME__', () => JSON.stringify(f)).replace('__EDITS__', () => JSON.stringify(edits));
-  fs.writeFileSync(path.join(OUT, 'files', f), stub); fs.writeFileSync(path.join(STUBS, f), stub); total += stub.length;
-  rule('^https://rebuilt\\.frsim\\.com/_next/static/chunks/' + f.replace(/\./g, '\\.') + '(\\?.*)?$', f, ['script', 'other']);
-  console.log(f.padEnd(24), edits.length + ' edits', (stub.length / 1024).toFixed(0) + ' KB stub, verified byte-identical');
+  const made = edits.map(e => AP.make(e.f, e.r, a));
+  // the fuzzy form must find the same single spot in today's file and give the same replacement
+  for (const e of made) { const re = new RegExp(e.rx, 'g'); const hits = [...a.matchAll(re)]; if (hits.length !== 1) { console.warn('  ' + f + ': an edit has no unique fuzzy form; it will only match exactly'); e.rx = ''; continue; } const rep = e.rt.replace(/\u0001(\d+)\u0001/g, (_, k) => hits[0][+k]); if (rep !== e.r) throw new Error(f + ': fuzzy replacement differs from the exact one'); }
+  // run the browser path: patch each module function on its own, and compare with the patched file's functions
+  const fa = factories(a), fb = factories(b), done = {};
+  const got = fa.map(src => { const res = AP.applyAll(src, made, done); if (!res) return src; res.found.forEach(k => { done[k] = 1; }); return res.out; });
+  if (Object.keys(done).length !== made.length) throw new Error(f + ': ' + (made.length - Object.keys(done).length) + ' edit(s) are not inside a single module');
+  if (got.length !== fb.length || got.some((x, k) => x !== fb[k])) throw new Error(f + ': patching module by module does not give the patched file');
+  sets.push({ label: f, edits: made });
+  console.log(f.padEnd(24), edits.length + ' edits, verified module by module (exact and by shape)');
 }
+const build = JSON.parse(fs.readFileSync(path.join(root, 'cache', 'build.json'), 'utf8')).build;
+const patches = { format: 1, ext: VERSION, build, sets };
+fs.writeFileSync(path.join(OUT, 'patches.json'), JSON.stringify(patches));
+if (process.env.RELEASE) { fs.mkdirSync(path.join(root, 'dist'), { recursive: true }); fs.writeFileSync(path.join(root, 'dist', 'patches.json'), JSON.stringify(patches)); console.log('wrote dist/patches.json (published patch rules)'); }
+total = JSON.stringify(patches).length;
 // model data (the team's CAD, full detail)
 for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', 'preview', f), path.join(OUT, 'files', f)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + f.replace(/\./g, '\\.') + '$', f, ['xmlhttprequest', 'other']); }
 // Team 484 Bruiser's model data (mods/preview-484, built by tools/robot-build-484.js) is served as /__nix/robot-484.json|bin
 for (const tm of ['484', '293']) for (const f of ['json', 'bin']) { const name = 'robot-' + tm + '.' + f; fs.copyFileSync(path.join(root, 'mods', 'preview-' + tm, 'robot.' + f), path.join(OUT, 'files', name)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + name.replace(/\./g, '\\.') + '$', name, ['xmlhttprequest', 'other']); }
-fs.copyFileSync(path.join(__dirname, 'nix-guard.js'), path.join(OUT, 'guard.js'));
+fs.writeFileSync(path.join(OUT, 'guard.js'), 'var __nixBundled = ' + JSON.stringify(patches) + ';\n' + fs.readFileSync(path.join(__dirname, 'ext-autopatch.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'nix-guard.js'), 'utf8'));
 for (const [from, to] of [['ext-bridge.js', 'bridge.js'], ['ext-popup.html', 'popup.html'], ['ext-popup.js', 'popup.js']]) fs.copyFileSync(path.join(__dirname, from), path.join(OUT, to));
 fs.writeFileSync(path.join(OUT, 'rules.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
-  manifest_version: 3, name: process.env.NO293 ? 'FRS Mods: Phoenix (10989) and Bruiser (484)' : 'FRS Mods: Phoenix (10989), Bruiser (484) and SPIKE (293)', version: process.env.EXT_VERSION || '0.4.0',
-  description: 'Adds team 10989 BLAST Robotics Phoenix as a selectable robot. Carries only edits, downloads the game files from the site and patches them in your browser. Built for one game build.',
+  manifest_version: 3, name: process.env.NO293 ? 'FRS Mods: Phoenix (10989) and Bruiser (484)' : 'FRS Mods: Phoenix (10989), Bruiser (484) and SPIKE (293)', version: VERSION,
+  description: 'Adds team 10989 BLAST Robotics Phoenix as a selectable robot. Carries only edits, downloads the game files from the site and patches them in your browser. Patches the game as it loads and keeps working across small game updates.',
   content_scripts: [{ matches: ['https://rebuilt.frsim.com/*'], js: ['guard.js'], run_at: 'document_start', world: 'MAIN', all_frames: false }, { matches: ['https://rebuilt.frsim.com/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }],
   action: { default_title: 'FRS Mods', default_popup: 'popup.html' },
   permissions: ['declarativeNetRequest', 'storage', 'scripting'], host_permissions: ['https://rebuilt.frsim.com/*'],
   declarative_net_request: { rule_resources: [{ id: 'nix', enabled: true, path: 'rules.json' }] },
   web_accessible_resources: [{ resources: ['files/*'], matches: ['https://rebuilt.frsim.com/*'] }]
 }, null, 1));
-const build = JSON.parse(fs.readFileSync(path.join(root, 'cache', 'build.json'), 'utf8')).build;
 fs.writeFileSync(path.join(OUT, 'README.txt'), `Built for game build ${build}.\nLoad unpacked in chrome://extensions. Do not submit scores with the modded robot.\nContains only edits to the game's files (no copy of them); the files are downloaded from the site and patched in the browser.\n`);
-console.log('extension in', OUT, '|', rules.length, 'rules | stubs total', (total / 1024).toFixed(0), 'KB | build', build.slice(0, 8));
+console.log('extension in', OUT, '|', rules.length, 'rules | patch rules', (total / 1024).toFixed(0), 'KB | build', build.slice(0, 8));
