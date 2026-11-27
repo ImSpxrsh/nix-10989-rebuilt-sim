@@ -8,9 +8,6 @@ mods/extension/
 mods/nix-mod.user.js
 # CAD and model data (the team's Onshape export; rebuild with tools/robot-build.js)
 mods/raw/
-mods/stl/
-mods/preview/robot.bin
-mods/preview/robot.json
 # a clone of the team's code, fetch it again (see README)
 mods/phoenix-src/
 # tools and run output
@@ -20,19 +17,13 @@ shots/
 results/
 *.log
 node_modules/
-mods/preview-lite/
 mods/extension.crx
 mods/extension.pem
 mods/nix-extension.zip
 mods/stubs/
 mods/raw-*/
 mods/484-src/
-mods/484/parts.json
-mods/preview-484/
 results/record/
 mods/render-split/
-mods/preview-293/robot.bin
-mods/preview-293/robot.orig.bin
-mods/preview-293/robot.json
 site-js-old-*/
 mods/spec-1323.json
