@@ -173,7 +173,7 @@ const gm = (() => {
   const eg = D(e), ang = Math.atan2(eg[2], eg[0]);
   const theta = ang;                                                                                       // the game's turret (base 1323) shoots along its +x at yaw 0, checked in game (tools/test-293.js AIM probe)
   const rot = (p, c) => { const dx = p[0] - c[0], dz = p[2] - c[2], co = Math.cos(theta), si = Math.sin(theta); return [c[0] + dx * co + dz * si, p[1], c[2] - dx * si + dz * co]; };
-  const axG = M(ac), axR = rot(axG, tp);
+  const axG = M(ac), axR0 = rot(axG, tp), axR = [2 * tp[0] - axR0[0], axR0[1], 2 * tp[2] - axR0[2]];   // the model is drawn turned a further 180 deg (alignDeg), so the physics axle goes on that side too
   out.turret.alignDeg = r(theta * 180 / Math.PI + 180, 3);                                                // render only: turned a further 180 deg after a visual check in game (the physics axle above keeps theta) out.turret.exitCad = rv(e, 4);
   out.shooter = { axleGame: rv(axG), axleAligned: rv(axR), axisCad: rv(ax, 4), axisGame: rv(D(ax), 4), flywheelRadiusMm: fw.radiusMm };
   const ro = spinners.rotor_1; out.rotor = { centre: rv(M(ro.centre)), radiusMm: ro.radiusMm };
