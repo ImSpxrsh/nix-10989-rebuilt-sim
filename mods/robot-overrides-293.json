@@ -1,0 +1,65 @@
+{
+  "_note": "Team 293 SPIKE. Base profile: game robot 1323 (MadTown, spindexer bowl + rotor, turret). 293 has a Dye Rotor (spinning-fin hopper floor) feeding a corner turret. Sources: github.com/Team293/Rebuilt and their CAD (Top Level Assembly.glb). Geometry (modules, turret pivot, rotor centre, shooter axle) comes from mods/preview-293/robot.json (tools/robot-build-293.js).",
+  "baseTeam": 1323,
+  "number": 293,
+  "name": "SPIKE",
+  "robotName": "SPIKE 293",
+  "region": "Pennington, NJ",
+  "drive": {
+    "feel": {
+      "maxSpeed": 3.7,
+      "turnRate": 4.71
+    },
+    "wheelRadius": 0.04953,
+    "driveRatio": 8.142857,
+    "steerRatio": 12.8,
+    "_note": "TunerConstants: kSpeedAt12Volts 3.70 m/s, wheel radius 1.95 in, drive 8.14:1, steer 12.8:1 (MK4 L1-ish)"
+  },
+  "turret": {
+    "cruise": 2.62,
+    "accel": 7.48
+  },
+  "feed": {
+    "_note": "Findexer.java: FEEDING_RPS = 3 * 36 at the motor, i.e. the rotor turns 3 rev/s"
+  },
+  "shooter": {
+    "_note": "ShotData.java: 2000-5000 rpm, hood 25-45 deg. Kept 1323's brain and shot tables: the game's ball model is tuned to them."
+  },
+  "frame": {
+    "length": 0.686,
+    "width": 0.686
+  },
+  "bumper": {
+    "length": 0.889,
+    "width": 0.889
+  },
+  "massKg": 56.7,
+  "capacity": 50,
+  "rpmTolerance": 360,
+  "net": {
+    "roof": 0.5461,
+    "expand": 0.15
+  },
+  "notes": {
+    "mass": "125 lb (user); PathPlanner settings.json says 74.1 kg",
+    "capacity": "45 balls with the net down, more with it expanded (user)",
+    "net": "roof at the base robot height (lower blocked the shot path); can rise 0.15 m",
+    "turret": "293 code: Motion Magic 3.5 rot/s, 10 rot/s^2 at the motor, 84:10 -> 150 deg/s, 428 deg/s^2",
+    "drive": "TunerConstants: 3.70 m/s, 0.75 rot/s (4.71 rad/s), no slew limit in teleop; shoot-on-move always on"
+  },
+  "intakeRate": 12,
+  "fireRate": 8,
+  "dropShare": 0.2,
+  "spread": {
+    "pitchDeg": 2.5,
+    "yawDeg": 3,
+    "speedPct": 5
+  },
+  "intakeJump": {
+    "entrySpeed": [
+      1.8,
+      1.8
+    ],
+    "kickSpeed": 6.5
+  }
+}

@@ -82,12 +82,12 @@ for (const f of fs.readdirSync(PATCHED)) {
 // model data (the team's CAD, full detail)
 for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', 'preview', f), path.join(OUT, 'files', f)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + f.replace(/\./g, '\\.') + '$', f, ['xmlhttprequest', 'other']); }
 // Team 484 Bruiser's model data (mods/preview-484, built by tools/robot-build-484.js) is served as /__nix/robot-484.json|bin
-for (const f of ['json', 'bin']) { const name = 'robot-484.' + f; fs.copyFileSync(path.join(root, 'mods', 'preview-484', 'robot.' + f), path.join(OUT, 'files', name)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + name.replace(/\./g, '\\.') + '$', name, ['xmlhttprequest', 'other']); }
+for (const tm of ['484', '293']) for (const f of ['json', 'bin']) { const name = 'robot-' + tm + '.' + f; fs.copyFileSync(path.join(root, 'mods', 'preview-' + tm, 'robot.' + f), path.join(OUT, 'files', name)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + name.replace(/\./g, '\\.') + '$', name, ['xmlhttprequest', 'other']); }
 fs.copyFileSync(path.join(__dirname, 'nix-guard.js'), path.join(OUT, 'guard.js'));
 for (const [from, to] of [['ext-bridge.js', 'bridge.js'], ['ext-popup.html', 'popup.html'], ['ext-popup.js', 'popup.js']]) fs.copyFileSync(path.join(__dirname, from), path.join(OUT, to));
 fs.writeFileSync(path.join(OUT, 'rules.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
-  manifest_version: 3, name: 'FRS Mods: Phoenix (10989) and Bruiser (484)', version: '0.4.0',
+  manifest_version: 3, name: 'FRS Mods: Phoenix (10989), Bruiser (484) and SPIKE (293)', version: '0.4.0',
   description: 'Adds team 10989 BLAST Robotics Phoenix as a selectable robot. Carries only edits, downloads the game files from the site and patches them in your browser. Built for one game build.',
   content_scripts: [{ matches: ['https://rebuilt.frsim.com/*'], js: ['guard.js'], run_at: 'document_start', world: 'MAIN', all_frames: false }, { matches: ['https://rebuilt.frsim.com/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }],
   action: { default_title: 'FRS Mods', default_popup: 'popup.html' },

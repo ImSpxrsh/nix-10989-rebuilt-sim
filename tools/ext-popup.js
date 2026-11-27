@@ -1,12 +1,12 @@
 (function () {
-  var KEY = 'nixSettings', DEF = { badge: true, phoenix: true, bruiser: true }, $ = function (id) { return document.getElementById(id); };
+  var KEY = 'nixSettings', DEF = { badge: true, phoenix: true, bruiser: true, spike: true }, $ = function (id) { return document.getElementById(id); };
   var SITE = /^https:\/\/rebuilt\.frsim\.com\//;
   function tab() { return new Promise(function (res) { chrome.tabs.query({ active: true, currentWindow: true }, function (t) { res(t && t[0]); }); }); }
   function load() { return new Promise(function (res) { chrome.storage.local.get(KEY, function (r) { res(Object.assign({}, DEF, r && r[KEY])); }); }); }
   function save(s) { var o = {}; o[KEY] = s; chrome.storage.local.set(o); }
   async function init() {
     var s = await load();
-    ['badge', 'phoenix', 'bruiser'].forEach(function (k) { $(k).checked = s[k] !== false; $(k).onchange = function () { s[k] = $(k).checked; save(s); }; });
+    ['badge', 'phoenix', 'bruiser', 'spike'].forEach(function (k) { $(k).checked = s[k] !== false; $(k).onchange = function () { s[k] = $(k).checked; save(s); }; });
     var en = await chrome.declarativeNetRequest.getEnabledRulesets(); $('master').checked = en.indexOf('nix') >= 0;
     $('master').onchange = async function () { await chrome.declarativeNetRequest.updateEnabledRulesets($('master').checked ? { enableRulesetIds: ['nix'] } : { disableRulesetIds: ['nix'] }); setStatus($('master').checked ? 'warn' : 'warn', $('master').checked ? 'Mods on: reload the page to apply' : 'Mods off: reload the page to apply', ''); };
     var t = await tab();

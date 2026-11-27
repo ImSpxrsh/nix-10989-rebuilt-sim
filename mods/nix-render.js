@@ -16,6 +16,7 @@ try { if (typeof requestIdleCallback === 'function') requestIdleCallback(functio
 function __nixStdClass() { if (__nixStd) return __nixStd; for (var k in t) { var v = t[k]; if (typeof v !== 'function' || !v.prototype) continue; try { var o = new v(); if (o && o.type === 'MeshStandardMaterial') { __nixStd = v; break; } } catch (e) { } } return __nixStd; }
 function __nixPost(R, c, H) {
   if (c && c.number === 484 && typeof __bruPost === "function") return __bruPost(R, c, H);
+  if (c && c.number === 293 && typeof __spikePost === "function") return __spikePost(R, c, H);
   if (!c || c.number !== 10989) return R;
   try {
     // 1. hide the game's own meshes (keep groups: the bumper is a group of meshes)

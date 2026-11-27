@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SPIKE (293) split viewer</title>
+<style>
+:root{--bg:#10141a;--card:#181e27;--ink:#e8ecf2;--mute:#8d97a6;--acc:#fbbf24;--line:#273040}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.45 system-ui,Segoe UI,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;left:12px;top:12px;width:300px;max-height:calc(100% - 24px);overflow:auto;background:rgba(24,30,39,.93);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+h1{font-size:14px;margin:0 0 6px;color:var(--acc)}h2{font-size:12px;margin:12px 0 4px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.row{display:flex;align-items:center;gap:8px;margin:5px 0}.row label.l{width:78px;color:var(--mute)}.row input[type=range]{flex:1}.val{width:54px;text-align:right;font-variant-numeric:tabular-nums}
+.g label{display:flex;align-items:center;gap:6px;cursor:pointer;margin:2px 0}.g small{color:var(--mute);margin-left:auto}
+button{background:var(--acc);color:#111;border:0;border-radius:6px;padding:5px 9px;font-weight:700;cursor:pointer;margin-right:6px}
+#tip{position:fixed;pointer-events:none;display:none;max-width:380px;background:rgba(10,14,20,.95);border:1px solid #3a4658;border-radius:6px;padding:5px 8px;font-size:12px;z-index:5}#tip b{color:#fbbf24}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:15px;color:var(--mute);pointer-events:none}
+</style></head><body>
+<canvas id="c"></canvas><div id="tip"></div><div id="load">loading the model...</div>
+<div class="panel"><h1>SPIKE (293) viewer</h1>
+<div style="color:var(--mute)">Drag to orbit, wheel to zoom, right-drag to pan. Untick a group to hide it.</div>
+<h2>Move</h2>
+<div class="row"><label class="l">turret</label><input id="tur" type="range" min="-180" max="180" value="0"><span class="val" id="turv">0&deg;</span></div>
+<div class="row"><label class="l">turret x</label><input id="tpx" type="range" min="-300" max="-80" value="-190"><span class="val" id="tpxv"></span></div>
+<div class="row"><label class="l">turret y</label><input id="tpy" type="range" min="40" max="200" value="118"><span class="val" id="tpyv"></span></div>
+<div class="row"><label class="l">hood</label><input id="hd" type="range" min="-40" max="40" value="0"><span class="val" id="hdv">0&deg;</span></div>
+<div class="row"><label class="l">steer</label><input id="str" type="range" min="-180" max="180" value="0"><span class="val" id="strv">0&deg;</span></div>
+<div class="row"><label class="l">intake</label><input id="ink" type="range" min="-90" max="90" value="0"><span class="val" id="inkv">0&deg;</span></div>
+<div class="row"><label class="l">lever</label><input id="lev" type="range" min="-120" max="120" value="0"><span class="val" id="levv">0&deg;</span></div>
+<div class="row"><button id="spin">Spin rollers</button><button id="rst">Reset view</button></div>
+<h2>Colours</h2><div class="row"><input id="cc" type="color" value="#ee8a1e"><button id="addr">Colour picked part</button></div><div class="row"><button id="dl">Save rules</button><button id="rl">Reload</button></div><textarea id="rules" spellcheck="false" style="width:100%;height:130px;background:#0d1117;color:#e8ecf2;border:1px solid #273040;font:11px monospace"></textarea><div id="rerr" style="color:#f87171"></div>
+<h2>Picked part</h2><div id="pick" style="color:var(--mute)">click the model to see which part and group it is</div>
+<h2>Groups</h2><div class="g" id="groups"></div></div>
+<script src="colours.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var canvas=document.getElementById('c'),renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+var scene=new THREE.Scene();scene.background=new THREE.Color(0x10141a);
+var cam=new THREE.PerspectiveCamera(40,1,10,20000);
+var root=new THREE.Group();root.rotation.x=-Math.PI/2;scene.add(root);          // CAD is z-up: tip it so z is up on screen
+scene.add(new THREE.HemisphereLight(0xffffff,0x334455,0.9));var dl=new THREE.DirectionalLight(0xffffff,0.9);dl.position.set(800,1200,600);scene.add(dl);
+var floor=new THREE.GridHelper(1600,32,0x334055,0x1d2633);scene.add(floor);
+var az=-0.9,el=0.5,dist=1900,target=new THREE.Vector3(0,250,0);
+function view(){cam.position.set(target.x+dist*Math.cos(el)*Math.sin(az),target.y+dist*Math.sin(el),target.z+dist*Math.cos(el)*Math.cos(az));cam.lookAt(target);}
+window.__view=function(a,e,d,t){az=a;el=e;dist=d;if(t)target.set(t[0],t[1],t[2]);};
+document.getElementById('rst').onclick=function(){az=-0.9;el=0.5;dist=1900;target.set(0,250,0);};
+var down0=null;var drag=null;canvas.addEventListener('mousedown',function(e){down0=[e.clientX,e.clientY];drag={x:e.clientX,y:e.clientY,b:e.button};});addEventListener('mouseup',function(e){var moved=down0&&Math.hypot(e.clientX-down0[0],e.clientY-down0[1])>4;drag=null;if(down0&&!moved&&e.target===canvas)pickAt(e.clientX,e.clientY);down0=null;});canvas.addEventListener('contextmenu',function(e){e.preventDefault();});
+var lastHover=0;addEventListener('mousemove',function(e){if(!drag){var now=performance.now();if(now-lastHover>60&&e.target===canvas){lastHover=now;hoverAt(e.clientX,e.clientY);}else if(e.target!==canvas){document.getElementById('tip').style.display='none';}return;}document.getElementById('tip').style.display='none';var dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(drag.b===2){var s=dist*0.0012;target.x-=Math.cos(az)*dx*s;target.z+=Math.sin(az)*dx*s;target.y+=dy*s;}else{az-=dx*0.006;el=Math.max(-1.4,Math.min(1.5,el+dy*0.006));}});
+canvas.addEventListener('wheel',function(e){e.preventDefault();dist=Math.max(300,Math.min(6000,dist*(1+Math.sign(e.deltaY)*0.1)));},{passive:false});
+function size(){var w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}addEventListener('resize',size);size();
+var partNames=[];var ray=new THREE.Raycaster();function pickAt(x,y){var m=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(m,cam);var hits=ray.intersectObjects(root.children,true).filter(function(h){return h.object.isMesh&&h.object.visible&&h.object.material.opacity>0.5;});if(!hits.length){document.getElementById('pick').textContent='nothing there';return;}var h=hits[0],ud=h.object.geometry.userData,pid=ud.pid[h.face.a];window.__pick={pid:pid,g:ud.gname};var p=root.worldToLocal(h.point.clone());document.getElementById('pick').innerHTML='<b style="color:#e8ecf2">#'+pid+' '+partNames[pid]+'</b><br>group: '+ud.gname+'<br>at x '+p.x.toFixed(0)+', y '+p.y.toFixed(0)+', z '+p.z.toFixed(0)+' mm';}
+function hoverAt(x,y){var tip=document.getElementById('tip'),m=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(m,cam);var hits=ray.intersectObjects(root.children,true).filter(function(h){return h.object.isMesh&&h.object.visible&&h.object.material.opacity>0.5;});if(!hits.length){tip.style.display='none';return;}var h=hits[0],ud=h.object.geometry.userData,pid=ud.pid[h.face.a];tip.innerHTML='<b>#'+pid+'</b> '+partNames[pid]+'<br>group: <b>'+ud.gname+'</b>';tip.style.left=Math.min(innerWidth-390,x+14)+'px';tip.style.top=(y+16)+'px';tip.style.display='block';}
+var objs={},pivots={},spinners=[];
+function show(name,on){if(objs[name])objs[name].visible=on;}
+Promise.all([fetch('robot.json').then(function(r){return r.json();}),fetch('robot.orig.bin').then(function(r){return r.ok?r:fetch('robot.bin');}).then(function(r){return r.arrayBuffer();})]).then(function(a){
+  var m=a[0],b=a[1];partNames=m.partNames||[];var list=document.getElementById('groups');
+  m.groups.sort(function(x,y){return x.name<y.name?-1:1;});
+  m.groups.forEach(function(g){
+    var pos=new Float32Array(b,g.pos,g.vertices*3),col=new Uint8Array(b,g.col,g.vertices*3),mat=new Uint8Array(b,g.mat,g.vertices),idx=new Uint32Array(b,g.idx,g.triangles*3);
+    var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos.slice(),3));geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(Array.prototype.map.call(col,function(v){return Math.pow(v/255,2.2);})),3));
+    geo.setIndex(new THREE.BufferAttribute(idx.slice(),1));geo.userData.base=col.slice();geo.userData.pid=new Uint16Array(b,g.pid,g.vertices).slice();geo.userData.gname=g.name;geo.computeVertexNormals();
+    var glass=mat.length&&mat[0]===1;var mt=new THREE.MeshStandardMaterial({vertexColors:true,metalness:glass?0:0.25,roughness:glass?0.2:0.55,side:THREE.DoubleSide,transparent:glass,opacity:glass?0.25:1,depthWrite:!glass});
+    var mesh=new THREE.Mesh(geo,mt);var holder=new THREE.Group();holder.add(mesh);objs[g.name]=holder;root.add(holder);
+    var row=document.createElement('label');row.innerHTML='<input type="checkbox" checked> '+g.name+'<small>'+g.triangles+' tris</small>';row.firstChild.onchange=function(){show(g.name,this.checked);};list.appendChild(row);
+    var sp=m.spinners&&m.spinners[g.name];if(sp)spinners.push({name:g.name,sp:sp,holder:holder});
+  });
+  // swerve steering: each module's steer + wheel groups turn about the module's vertical axis
+  var sw=m.swerve||{};
+  function pivotGroup(names,cx,cy){var p=new THREE.Group();p.position.set(cx,cy,0);root.add(p);names.forEach(function(n){var o=objs[n];if(!o)return;root.remove(o);o.position.set(-cx,-cy,0);p.add(o);});return p;}
+  var steers=[];Object.keys(sw).forEach(function(k){var c=sw[k].wheel?sw[k].wheel.centre:sw[k].steerCentre;steers.push(pivotGroup(['swerve'+k+'_steer','swerve'+k+'_wheel'],c[0],c[1]));});
+  var turret=null,tp=null;function buildTurret(){var px=+document.getElementById('tpx').value,py=+document.getElementById('tpy').value;if(!turret){turret=pivotGroup(['turret','hood'].concat(Object.keys(objs).filter(function(n){return /^(shooter_wheel|shooter_urethane|hood_roller)/.test(n);})),px,py);}else{var dx=tp[0]-px,dy=tp[1]-py;turret.children.forEach(function(o){o.position.x+=dx;o.position.y+=dy;});turret.position.set(px,py,0);}tp=[px,py];turret.rotation.z=+document.getElementById('tur').value*Math.PI/180;document.getElementById('tpxv').textContent=px;document.getElementById('tpyv').textContent=py;}
+  buildTurret();
+  var hoodWrap=null;if(!m.hoodPivot&&m.spinners.shooter_wheel_1)m.hoodPivot={centre:m.spinners.shooter_wheel_1.centre,axis:[1,0,0]};if(m.hoodPivot&&objs.hood){var hc=m.hoodPivot.centre,hh=objs.hood;hoodWrap=new THREE.Group();hoodWrap.position.set(hc[0]-tp[0],hc[1]-tp[1],hc[2]);turret.add(hoodWrap);hoodWrap.add(hh);hh.position.set(-hc[0],-hc[1],-hc[2]);Object.keys(objs).filter(function(n){return /^hood_roller/.test(n);}).forEach(function(n){var o=objs[n];if(o.parent)o.parent.remove(o);hoodWrap.add(o);o.position.set(-hc[0],-hc[1],-hc[2]);});}
+  document.getElementById("hd").oninput=function(){document.getElementById("hdv").textContent=this.value+"°";if(hoodWrap){var ax=m.hoodPivot.axis;hoodWrap.setRotationFromAxisAngle(new THREE.Vector3(ax[0],ax[1],ax[2]).normalize(),this.value*Math.PI/180);}};
+  ['tpx','tpy'].forEach(function(id){document.getElementById(id).oninput=buildTurret;});
+  document.getElementById('tur').oninput=function(){document.getElementById('turv').textContent=this.value+'°';turret.rotation.z=this.value*Math.PI/180;};
+  document.getElementById('str').oninput=function(){document.getElementById('strv').textContent=this.value+'°';steers.forEach(function(s){s.rotation.z=document.getElementById('str').value*Math.PI/180;});};
+  var spinning=false;document.getElementById('spin').onclick=function(){spinning=!spinning;this.textContent=spinning?'Stop rollers':'Spin rollers';};
+  var ip=m.game.intake.pivotCad,intk=pivotGroup(['intake','intake_roller_1','intake_roller_2'],0,ip[0]);intk.position.z=ip[1];['intake','intake_roller_1','intake_roller_2'].forEach(function(n){objs[n].position.z=-ip[1];});
+  var lv=pivotGroup(['intake_lever'],0,ip[0]);lv.position.z=ip[1];if(objs.intake_lever)objs.intake_lever.position.z=-ip[1];document.getElementById('lev').oninput=function(){document.getElementById('levv').textContent=this.value+'°';lv.rotation.x=this.value*Math.PI/180;};
+  document.getElementById('ink').oninput=function(){document.getElementById('inkv').textContent=this.value+'°';intk.rotation.x=this.value*Math.PI/180;};
+  function applyRules(){var err=document.getElementById('rerr');err.textContent='';var rules;try{rules=JSON.parse(document.getElementById('rules').value);}catch(e){err.textContent='bad JSON: '+e.message;return;}var comp=Colours293.compile(rules),box={},meshes=[];Object.keys(objs).forEach(function(n){objs[n].traverse(function(o){if(o.isMesh)meshes.push(o);});});meshes.forEach(function(o){var ud=o.geometry.userData,P=o.geometry.attributes.position.array,pid=ud.pid;for(var i=0;i<pid.length;i++){var bx=box[pid[i]]||(box[pid[i]]=[1e9,1e9,1e9,-1e9,-1e9,-1e9]);for(var a=0;a<3;a++){var v=P[3*i+a];if(v<bx[a])bx[a]=v;if(v>bx[a+3])bx[a+3]=v;}}});meshes.forEach(function(o){var ud=o.geometry.userData,c=o.geometry.attributes.color,P=o.geometry.attributes.position.array,b=ud.base,pid=ud.pid,cache={};for(var i=0;i<pid.length;i++){var k=pid[i],L=cache[k]||(cache[k]=Colours293.partRules(comp,partNames[k]||'',ud.gname,k));var r=Colours293.shade(L,[b[3*i],b[3*i+1],b[3*i+2]],[P[3*i],P[3*i+1],P[3*i+2]],box[k]);c.array[3*i]=Math.pow(r[0]/255,2.2);c.array[3*i+1]=Math.pow(r[1]/255,2.2);c.array[3*i+2]=Math.pow(r[2]/255,2.2);}c.needsUpdate=true;});}
+  var ta=document.getElementById('rules');ta.oninput=applyRules;document.getElementById('rl').onclick=function(){fetch('colours-293.json?'+Date.now()).then(function(r){return r.text();}).then(function(t){ta.value=t;applyRules();});};
+  document.getElementById('addr').onclick=function(){if(!window.__pick)return;var r;try{r=JSON.parse(ta.value);}catch(e){return;}r.push({name:'#'+window.__pick.pid,pids:[window.__pick.pid],color:document.getElementById('cc').value});ta.value='['+r.map(function(x){return JSON.stringify(x);}).join(',')+']';applyRules();};
+  document.getElementById('dl').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ta.value],{type:'application/json'}));a.download='colours-293.json';a.click();};
+  document.getElementById('rl').onclick();
+  // spinner pivots (axis through each part's centre)
+  var spinGroups=spinners.map(function(s){var c=s.sp.centre,ax=s.sp.axis;var p=s.holder.parent;root.updateMatrixWorld(true);var wp=root.worldToLocal(p.getWorldPosition(new THREE.Vector3()));var q=new THREE.Group();q.position.set(c[0]-wp.x,c[1]-wp.y,c[2]-wp.z);p.add(q);p.remove(s.holder);s.holder.position.set(-c[0],-c[1],-c[2]);q.add(s.holder);return{q:q,ax:new THREE.Vector3(ax[0],ax[1],ax[2]).normalize(),a:0};});
+  window.__only=function(re){Object.keys(objs).forEach(function(n){objs[n].visible=re.test(n);});};document.getElementById('load').style.display='none';
+  var last=performance.now();(function loop(t){requestAnimationFrame(loop);var dt=(t-last)/1000;last=t;if(spinning)spinGroups.forEach(function(s){s.a+=dt*12;s.q.setRotationFromAxisAngle(s.ax,s.a);});view();renderer.render(scene,cam);})(last);
+}).catch(function(e){document.getElementById('load').textContent='failed to load: '+e;});
+})();
+</script></body></html>
