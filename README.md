@@ -70,6 +70,10 @@ Open items: the shot spread is a placeholder, the four-bar stowed pose is an est
 If the site updates and an edit can no longer be found exactly once, the stub runs that file unmodified and logs a warning, so the game still works and NIX is just missing. The model data is the full 56 MB build.
 
 `node tools/open-with-extension.js` opens a visible Edge window (throwaway profile) with the extension loaded from the command line and prints the badge text; current Chrome blocks command-line loading but Edge 158 allows it. With the live site this showed "Mods loaded successfully" and all five game files patched. The fallback (a changed game) was tested in a local session.
+### Mod menu and retry button
+
+The extension's toolbar icon opens a small **mod menu** (`tools/ext-popup.html`): the status of the open FRS tab, a master "Mods on" switch (turns the redirect rules off for the unmodified game, applies after a reload), per-robot switches that hide Phoenix or Bruiser in the robot picker, a switch for the status badge, a locked "Result guard" row, Reload page and Open FRS. Its settings are carried into the page by `tools/ext-bridge.js`. Next to the status badge on the page there is a **↻ retry** button that reloads the page and tries the mods again. `node tools/check-menu.js` opens a window and checks the badge, the retry button, the popup and a switch.
+
 ### Safety guard
 
 The extension also loads `tools/nix-guard.js` into the page before the game. Once NIX is in use (the setup screen shows Robot 10989, or a match starts with it) the guard blocks every non-GET request except preference saving, `sendBeacon`, WebSocket and WebTransport until the page is reloaded, so a result cannot be sent to the leaderboard. It also hides the NIX card on screens whose text looks like multiplayer or ranked. The blocking was tested in a local session. The multiplayer hiding is a text heuristic and was not tested against the real multiplayer screen. I could not find the exact leaderboard request, so the guard blocks all writes instead.

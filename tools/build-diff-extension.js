@@ -84,12 +84,14 @@ for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, '
 // Team 484 Bruiser's model data (mods/preview-484, built by tools/robot-build-484.js) is served as /__nix/robot-484.json|bin
 for (const f of ['json', 'bin']) { const name = 'robot-484.' + f; fs.copyFileSync(path.join(root, 'mods', 'preview-484', 'robot.' + f), path.join(OUT, 'files', name)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + name.replace(/\./g, '\\.') + '$', name, ['xmlhttprequest', 'other']); }
 fs.copyFileSync(path.join(__dirname, 'nix-guard.js'), path.join(OUT, 'guard.js'));
+for (const [from, to] of [['ext-bridge.js', 'bridge.js'], ['ext-popup.html', 'popup.html'], ['ext-popup.js', 'popup.js']]) fs.copyFileSync(path.join(__dirname, from), path.join(OUT, to));
 fs.writeFileSync(path.join(OUT, 'rules.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
-  manifest_version: 3, name: 'BLAST Phoenix (10989) mod for REBUILT sim', version: '0.2.0',
+  manifest_version: 3, name: 'FRS Mods: Phoenix (10989) and Bruiser (484)', version: '0.4.0',
   description: 'Adds team 10989 BLAST Robotics Phoenix as a selectable robot. Carries only edits, downloads the game files from the site and patches them in your browser. Built for one game build.',
-  content_scripts: [{ matches: ['https://rebuilt.frsim.com/*'], js: ['guard.js'], run_at: 'document_start', world: 'MAIN', all_frames: false }],
-  permissions: ['declarativeNetRequest'], host_permissions: ['https://rebuilt.frsim.com/*'],
+  content_scripts: [{ matches: ['https://rebuilt.frsim.com/*'], js: ['guard.js'], run_at: 'document_start', world: 'MAIN', all_frames: false }, { matches: ['https://rebuilt.frsim.com/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }],
+  action: { default_title: 'FRS Mods', default_popup: 'popup.html' },
+  permissions: ['declarativeNetRequest', 'storage', 'scripting'], host_permissions: ['https://rebuilt.frsim.com/*'],
   declarative_net_request: { rule_resources: [{ id: 'nix', enabled: true, path: 'rules.json' }] },
   web_accessible_resources: [{ resources: ['files/*'], matches: ['https://rebuilt.frsim.com/*'] }]
 }, null, 1));

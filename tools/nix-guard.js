@@ -25,7 +25,7 @@
     if (!document.body) return;
     for (const el of document.querySelectorAll('button,[role=button],a,div,li')) {
       const x = el.innerText || ''; if (x.length > 160 || !/\b(10989|484)\b/.test(x) || !/(NIX|Phoenix|BLAST|Bruiser|Roboforce)/.test(x)) continue;
-      const hide = other;
+      const robot = /10989/.test(x) ? 'phoenix' : 'bruiser', cfg = (() => { try { return JSON.parse(document.documentElement.getAttribute('data-nix-settings') || '{}'); } catch (e) { return {}; } })(), hide = other || cfg[robot] === false;
       if (el.dataset.nixHidden !== (hide ? '1' : '0')) { el.dataset.nixHidden = hide ? '1' : '0'; el.style.display = hide ? 'none' : ''; }
     }
   };
@@ -54,22 +54,30 @@
       return { k: 'wait', t: 'Loading mods...', d: ['Waiting for the game files.'] };
     };
     const make = () => {
-      if (el) { if (!el.isConnected && document.documentElement) document.documentElement.appendChild(el); return; }                  // React re-renders can drop foreign nodes: put it back
+      if (el) { if (!el.isConnected && document.documentElement) document.documentElement.appendChild(el); if (rb && !rb.isConnected && document.documentElement) document.documentElement.appendChild(rb); return; }                  // React re-renders can drop foreign nodes: put it back
       if (!document.documentElement) return;
       el = document.createElement('div'); el.id = 'nix-mods-badge'; el.style.cssText = 'position:fixed;top:6px;left:12px;z-index:2147483647;font:600 11px/1 system-ui,Segoe UI,sans-serif;padding:5px 10px;border-radius:999px;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.35)';
       el.addEventListener('click', () => { open = !open; render(); });
       document.documentElement.appendChild(el);
+      rb = document.createElement('div'); rb.id = 'nix-mods-retry'; rb.textContent = '↻'; rb.title = 'Retry the mods (reloads the page)';
+      rb.style.cssText = 'position:fixed;top:6px;left:12px;z-index:2147483647;font:700 13px/1 system-ui,Segoe UI,sans-serif;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid #4a5568;background:#1d2430;color:#cbd5e1;cursor:pointer;user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.35)';
+      rb.addEventListener('click', () => { try { sessionStorage.removeItem('nixSwReload'); } catch (e) { } location.reload(); });
+      document.documentElement.appendChild(rb);
     };
-    let box = null;
+    let box = null, rb = null;
+    const cfg = () => { try { return JSON.parse(document.documentElement.getAttribute('data-nix-settings') || '{}'); } catch (e) { return {}; } };
     const place = () => {
       const a = [].slice.call(document.querySelectorAll('header a, nav a, a[href="/"]')).find(n => { if (n.id === 'nix-mods-badge') return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.top < 90 && r.left < 320; });
       if (a) { const r = a.getBoundingClientRect(); el.style.left = Math.round(r.right + 10) + 'px'; el.style.top = Math.max(4, Math.round(r.top + (r.height - 22) / 2)) + 'px'; } else { el.style.left = '12px'; el.style.top = '6px'; }
+      if (rb) { const r2 = el.getBoundingClientRect(); rb.style.left = Math.round(r2.right + 6) + 'px'; rb.style.top = el.style.top; }
       if (box) { box.style.left = el.style.left; box.style.top = (parseInt(el.style.top, 10) + 30) + 'px'; }
     };
     const render = () => {
       make(); if (!el) return; const s = state(), c = COL[s.k];
       el.textContent = (s.k === 'ok' ? '✓ ' : s.k === 'bad' ? '⚠ ' : '') + s.t; el.style.background = c[0]; el.style.borderColor = c[1]; el.style.color = c[2];
       if (open) { if (!box) { box = document.createElement('pre'); box.style.cssText = 'position:fixed;z-index:2147483647;margin:0;max-width:520px;white-space:pre-wrap;font:12px/1.45 ui-monospace,Consolas,monospace;padding:10px 12px;border-radius:8px;background:#10141a;color:#e8ecf2;border:1px solid #3a4658;box-shadow:0 4px 16px rgba(0,0,0,.5)'; document.documentElement.appendChild(box); } if (!box.isConnected) document.documentElement.appendChild(box); box.textContent = s.d.join('\n'); box.style.display = 'block'; } else if (box) box.style.display = 'none';
+      try { document.documentElement.setAttribute('data-nix-status', JSON.stringify({ k: s.k, t: s.t, d: s.d })); } catch (e) { }
+      const show = cfg().badge !== false; el.style.display = show ? '' : 'none'; if (rb) rb.style.display = show ? 'flex' : 'none'; if (!show && box) box.style.display = 'none';
       place();
     };
     const tick = () => { try { render(); } catch (e) { } };
