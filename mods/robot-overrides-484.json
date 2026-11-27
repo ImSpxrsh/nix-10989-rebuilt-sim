@@ -68,5 +68,9 @@
  "bumper": {
   "length": 0.825,
   "width": 0.9
+ },
+ "brain": {
+  "maxShotSpeed": 3.2,
+  "_note": "robot speed (m/s) up to which it still fires; base 2056 is 3.7 of 4.42 (84%), this is a little less reliable on the move"
  }
 }

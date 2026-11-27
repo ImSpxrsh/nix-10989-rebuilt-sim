@@ -23,6 +23,7 @@ const WANT = process.argv[2] || 'BLAST', NUM = process.argv[3] || '10989';
     await sleep(1500); await crop('b484-a-start', 380, 250, 340, 240);
     await s.down('space'); for (let k = 0; k < 6; k++) { await sleep(700); const st = await s.getState(); console.log('SHOOT', k, await s.ev('JSON.stringify([globalThis.__bruStatus.yawDeg, globalThis.__bruStatus.ph])'), 'hop', st.hopper, 'blue', st.score && st.score.blue && st.score.blue.autoFuel); if (k === 1) await crop('b484-c-shoot', 300, 200, 480, 330); if (k === 4) await crop('b484-d-shoot2', 300, 200, 480, 330); } await s.up('space');
     await s.down('shift'); await s.down('s'); await sleep(1500); await crop('b484-b-intake', 300, 200, 480, 330); await s.up('s'); await s.up('shift');
+    console.log('TIMING', await s.ev('JSON.stringify([globalThis.__bruStatus.loadMs, globalThis.__bruStatus.buildMs, globalThis.__bruStatus.firstBuildMs])'));
     console.log('status', JSON.stringify(await s.ev('JSON.stringify(globalThis.__bruStatus)')));
   } finally { s.close(); }
   process.exit(0);

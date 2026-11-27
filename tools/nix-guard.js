@@ -31,3 +31,48 @@
   };
   setInterval(tick, 400);
 })();
+
+// ---- status badge: a small pill next to the site's logo (top left) that says whether the mods loaded ----
+(function () {
+  'use strict';
+  try {
+    if (window.__nixBadge) return; window.__nixBadge = 1;
+    const start = Date.now(); let el = null, open = false;
+    const COL = { ok: ['#0f3d24', '#1f8f55', '#b8f5d2'], bad: ['#4a1414', '#c0392b', '#ffd0cb'], warn: ['#4a3a10', '#c99a1c', '#ffe9a8'], wait: ['#1d2430', '#4a5568', '#cbd5e1'] };
+    const state = () => {
+      const S = window.__nixMods || { chunks: {}, models: {}, errors: [] }, ch = Object.entries(S.chunks || {}), badC = ch.filter(e => e[1] !== 'patched'), md = Object.entries(S.models || {}), badM = md.filter(e => e[1] !== 'ok'), errs = S.errors || [];
+      const lines = [];
+      ch.forEach(e => lines.push((e[1] === 'patched' ? 'OK    ' : 'ERROR ') + e[0] + (e[1] === 'patched' ? '' : ' - ' + e[1])));
+      md.forEach(e => lines.push((e[1] === 'ok' ? 'OK    ' : 'ERROR ') + 'model ' + e[0] + (e[1] === 'ok' ? '' : ' - ' + e[1])));
+      errs.forEach(e => lines.push('ERROR ' + e));
+      if (badC.length || badM.length || errs.length) {
+        const why = badC.length && /changed/.test(String(badC[0][1])) ? 'the game was updated' : 'see details';
+        return { k: 'bad', t: 'Mods error: ' + why, d: lines };
+      }
+      if (ch.length) return { k: 'ok', t: 'Mods loaded successfully', d: lines };
+      if (Date.now() - start > 8000) return { k: 'warn', t: 'Mods not active', d: ['The extension is on but none of the game files were patched.', 'Try reloading the page, or check chrome://extensions.'] };
+      return { k: 'wait', t: 'Loading mods...', d: ['Waiting for the game files.'] };
+    };
+    const make = () => {
+      if (el) { if (!el.isConnected && document.documentElement) document.documentElement.appendChild(el); return; }                  // React re-renders can drop foreign nodes: put it back
+      if (!document.documentElement) return;
+      el = document.createElement('div'); el.id = 'nix-mods-badge'; el.style.cssText = 'position:fixed;top:6px;left:12px;z-index:2147483647;font:600 11px/1 system-ui,Segoe UI,sans-serif;padding:5px 10px;border-radius:999px;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.35)';
+      el.addEventListener('click', () => { open = !open; render(); });
+      document.documentElement.appendChild(el);
+    };
+    let box = null;
+    const place = () => {
+      const a = [].slice.call(document.querySelectorAll('header a, nav a, a[href="/"]')).find(n => { if (n.id === 'nix-mods-badge') return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.top < 90 && r.left < 320; });
+      if (a) { const r = a.getBoundingClientRect(); el.style.left = Math.round(r.right + 10) + 'px'; el.style.top = Math.max(4, Math.round(r.top + (r.height - 22) / 2)) + 'px'; } else { el.style.left = '12px'; el.style.top = '6px'; }
+      if (box) { box.style.left = el.style.left; box.style.top = (parseInt(el.style.top, 10) + 30) + 'px'; }
+    };
+    const render = () => {
+      make(); if (!el) return; const s = state(), c = COL[s.k];
+      el.textContent = (s.k === 'ok' ? '✓ ' : s.k === 'bad' ? '⚠ ' : '') + s.t; el.style.background = c[0]; el.style.borderColor = c[1]; el.style.color = c[2];
+      if (open) { if (!box) { box = document.createElement('pre'); box.style.cssText = 'position:fixed;z-index:2147483647;margin:0;max-width:520px;white-space:pre-wrap;font:12px/1.45 ui-monospace,Consolas,monospace;padding:10px 12px;border-radius:8px;background:#10141a;color:#e8ecf2;border:1px solid #3a4658;box-shadow:0 4px 16px rgba(0,0,0,.5)'; document.documentElement.appendChild(box); } if (!box.isConnected) document.documentElement.appendChild(box); box.textContent = s.d.join('\n'); box.style.display = 'block'; } else if (box) box.style.display = 'none';
+      place();
+    };
+    const tick = () => { try { render(); } catch (e) { } };
+    setInterval(tick, 1000); document.addEventListener('DOMContentLoaded', tick); tick();
+  } catch (e) { }
+})();

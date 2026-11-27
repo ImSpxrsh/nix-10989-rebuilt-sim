@@ -5,7 +5,7 @@
  * Geometry comes from the model file's "game" section (written by tools/robot-build-484.js): CAD mm -> game metres is
  *   game = ( -(y - cy), z, -(x - cx) ) / 1000   (CAD +y is the intake side; a proper rotation, no mirroring).
  */
-var __bruP = null;
+var __bruP = null, __bruGeo = {}, __bruLut = (function () { var a = new Float32Array(256); for (var i = 0; i < 256; i++) a[i] = Math.pow(i / 255, 2.2); return a; })();
 function __bruLoad() { if (!__bruP) __bruP = Promise.all([fetch('/__nix/robot-484.json').then(function (r) { return r.json(); }), fetch('/__nix/robot-484.bin').then(function (r) { return r.arrayBuffer(); })]).then(function (a) { return { m: a[0], b: a[1] }; }); return __bruP; }
 function __bruPost(R, c, H) {
   try {
@@ -27,9 +27,12 @@ function __bruPost(R, c, H) {
     var yawOf = function (name) { var i = idx(name); if (i < 0) return 0; var q = R.parts[i].quaternion, s = q.w < 0 ? -1 : 1; return 2 * Math.atan2(s * q.y, s * q.w); };
     var spinAngle = function (name) { var i = idx(name); if (i < 0) return null; var q = R.parts[i].quaternion, j = c.joints && c.joints[i] && c.joints[i].joint, ax = (j && j.axis) || [0, 0, 1], s = q.w < 0 ? -1 : 1; return 2 * Math.atan2(s * (q.x * ax[0] + q.y * ax[1] + q.z * ax[2]), s * q.w); };
     var wrap = function (d) { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+    var __t0b = performance.now();
     __bruLoad().then(function (d) {
+      var __tLoaded = performance.now();
       var M = d.m, B = d.b, GM = M.game, byName = {}; M.groups.forEach(function (g) { byName[g.name] = g; });
-      var Std = __nixStdClass(); if (!Std) { console.warn('bruiser model: MeshStandardMaterial not found'); return; }
+      var Std = __nixStdClass(); if (!Std) { __nixModsSet('484', 'failed: MeshStandardMaterial not found'); console.warn('bruiser model: MeshStandardMaterial not found'); return; }
+      __nixModsSet('484', 'ok');
       var cx = GM.centreCad[0], cy = GM.centreCad[1];
       var V = function (x, y, z) { return new t.cE(x, y, z); };
       var mainMat = new Std({ vertexColors: true, roughness: 0.55, metalness: 0.2, flatShading: true, side: 2 });
@@ -40,8 +43,14 @@ function __bruPost(R, c, H) {
       var glassMat = new Std({ color: 0xd6ecf6, transparent: true, opacity: 0.16, roughness: 0.12, metalness: 0, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });
       var toGame = function (g) { var n = g.vertices, src = new Float32Array(B, g.pos, n * 3), out = new Float32Array(n * 3); for (var i = 0; i < n; i++) { out[i * 3] = -(src[i * 3 + 1] - cy) / 1000; out[i * 3 + 1] = src[i * 3 + 2] / 1000; out[i * 3 + 2] = -(src[i * 3] - cx) / 1000; } return out; };
       var mesh = function (g) {
-        var geo = new t.ld(); geo.setAttribute('position', new t.f5(toGame(g), 3)); var cu = new Uint8Array(B, g.col, g.vertices * 3), cf = new Float32Array(g.vertices * 3); for (var ci = 0; ci < cf.length; ci++) cf[ci] = Math.pow(cu[ci] / 255, 2.2); geo.setAttribute('color', new t.f5(cf, 3));
-        geo.setIndex(new t.f5(new Uint32Array(B, g.idx, g.triangles * 3), 1)); geo.computeVertexNormals();
+        var geo = __bruGeo[g.name];                                                                           // geometry is built once and shared by every robot build (picker preview, match, replay)
+        if (!geo) {
+          geo = new t.ld(); geo.setAttribute('position', new t.f5(toGame(g), 3));
+          var cu = new Uint8Array(B, g.col, g.vertices * 3), cf = new Float32Array(g.vertices * 3), lut = __bruLut; for (var ci = 0; ci < cf.length; ci++) cf[ci] = lut[cu[ci]];
+          geo.setAttribute('color', new t.f5(cf, 3)); geo.setIndex(new t.f5(new Uint32Array(B, g.idx, g.triangles * 3), 1));
+          if (g.name === 'glass') geo.computeVertexNormals();                                                   // everything else is flat shaded: no normals needed
+          __bruGeo[g.name] = geo;
+        }
         var glass = g.name === 'glass'; var m = new t.kE(geo, glass ? glassMat : mainMat); if (glass) m.renderOrder = 2; else { m.castShadow = true; m.receiveShadow = true; } m.frustumCulled = false; return m;
       };
       var cad2g = function (p) { return V(-(p[1] - cy) / 1000, p[2] / 1000, -(p[0] - cx) / 1000); };       // CAD mm point -> game metres
@@ -122,8 +131,8 @@ function __bruPost(R, c, H) {
         });
         spinners.forEach(function (s) { var a2 = spinAngle(s.src); if (a2 === null) return; if (s.last !== null) s.acc += wrap(a2 - s.last); s.last = a2; s.grp.quaternion.setFromAxisAngle(s.ax, s.sign * s.acc); });
       };
-      globalThis.__bruStatus = { swerves: swerves.length, spinners: spinners.length, hoodSign: hoodSign, hoodRangeDeg: hoodRange / RAD };
-    }).catch(function (e) { console.warn('bruiser model failed', e); });
+      globalThis.__bruStatus = { loadMs: Math.round(__tLoaded - __t0b), buildMs: Math.round(performance.now() - __tLoaded), firstBuildMs: (globalThis.__bruStatus && globalThis.__bruStatus.firstBuildMs) || Math.round(performance.now() - __tLoaded), swerves: swerves.length, spinners: spinners.length, hoodSign: hoodSign, hoodRangeDeg: hoodRange / RAD };
+    }).catch(function (e) { __nixModsSet('484', 'failed: ' + String(e && e.message || e)); console.warn('bruiser model failed', e); });
   } catch (e) { console.warn('bruiser model setup failed', e); }
   return R;
 }

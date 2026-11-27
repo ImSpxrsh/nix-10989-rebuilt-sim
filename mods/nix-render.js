@@ -8,9 +8,11 @@
  * CAD frame (mm): +x forward, +y left, +z up, origin of the file; game robot frame (m): intake side is -x, y up, floor y = 0, chassis centre x = z = 0.
  *   game = ( -(x - 1150), (z - 1207), (y + 108) ) / 1000
  */
-var __nixP = null;
+var __nixP = null, __nixGeo = {};
+function __nixModsSet(k, v) { try { var S = globalThis.__nixMods = globalThis.__nixMods || { chunks: {}, models: {}, errors: [] }; S.models[k] = v; } catch (e) { } }
 function __nixLoad() { if (!__nixP) __nixP = Promise.all([fetch('/__nix/robot.json').then(function (r) { return r.json(); }), fetch('/__nix/robot.bin').then(function (r) { return r.arrayBuffer(); })]).then(function (a) { return { m: a[0], b: a[1] }; }); return __nixP; }
 var __nixStd = null;
+try { if (typeof requestIdleCallback === 'function') requestIdleCallback(function () { try { __nixLoad().catch(function () { }); if (typeof __bruLoad === 'function') __bruLoad().catch(function () { }); } catch (e) { } }, { timeout: 5000 }); } catch (e) { }
 function __nixStdClass() { if (__nixStd) return __nixStd; for (var k in t) { var v = t[k]; if (typeof v !== 'function' || !v.prototype) continue; try { var o = new v(); if (o && o.type === 'MeshStandardMaterial') { __nixStd = v; break; } } catch (e) { } } return __nixStd; }
 function __nixPost(R, c, H) {
   if (c && c.number === 484 && typeof __bruPost === "function") return __bruPost(R, c, H);
@@ -30,7 +32,8 @@ function __nixPost(R, c, H) {
     var spinAngle = function (name) { var i = idx(name); if (i < 0) return null; var q = R.parts[i].quaternion, j = c.joints && c.joints[i] && c.joints[i].joint, ax = (j && j.axis) || [0, 0, 1], s = q.w < 0 ? -1 : 1; return 2 * Math.atan2(s * (q.x * ax[0] + q.y * ax[1] + q.z * ax[2]), s * q.w); };
     __nixLoad().then(function (d) {
       var M = d.m, B = d.b, byName = {}; M.groups.forEach(function (g) { byName[g.name] = g; });
-      var Std = __nixStdClass(); if (!Std) { console.warn('nix model: MeshStandardMaterial not found'); return; }
+      var Std = __nixStdClass(); if (!Std) { __nixModsSet('10989', 'failed: MeshStandardMaterial not found'); console.warn('nix model: MeshStandardMaterial not found'); return; }
+      __nixModsSet('10989', 'ok');
       var mainMat = new Std({ vertexColors: true, roughness: 0.55, metalness: 0.2, flatShading: true, side: 2 });
       mainMat.onBeforeCompile = function (sh) {
         sh.uniforms.uNoEnv = { value: 0 }; mainMat.userData.uni = sh.uniforms;
@@ -45,8 +48,9 @@ function __nixPost(R, c, H) {
         for (var i = 0; i < n; i++) { out[i * 3] = -(src[i * 3] - 1150) / 1000; out[i * 3 + 1] = (src[i * 3 + 2] - 1207) / 1000; out[i * 3 + 2] = (src[i * 3 + 1] + 108) / 1000; } return out;
       };
       var mesh = function (g) {
-        var geo = new t.ld(); geo.setAttribute('position', new t.f5(toGame(g), 3)); geo.setAttribute('color', new t.f5(new Uint8Array(B, g.col, g.vertices * 3), 3, true)); geo.setAttribute('matc', new t.f5(new Uint8Array(B, g.mat, g.vertices), 1));
-        geo.setIndex(new t.f5(new Uint32Array(B, g.idx, g.triangles * 3), 1)); geo.computeVertexNormals();
+        var geo = __nixGeo[g.name];                                                       // built once, shared by every robot build
+        if (!geo) { geo = new t.ld(); geo.setAttribute('position', new t.f5(toGame(g), 3)); geo.setAttribute('color', new t.f5(new Uint8Array(B, g.col, g.vertices * 3), 3, true)); geo.setAttribute('matc', new t.f5(new Uint8Array(B, g.mat, g.vertices), 1));
+          geo.setIndex(new t.f5(new Uint32Array(B, g.idx, g.triangles * 3), 1)); if (/_glass$|_tube$|^bumper_fabric$/.test(g.name)) geo.computeVertexNormals(); __nixGeo[g.name] = geo; }
         var glass = /_glass$/.test(g.name), bedTube = /^intake_roller_\d+_tube$/.test(g.name);
         var m = new t.kE(geo, bedTube ? white : glass ? glassMat(/^hopper/.test(g.name)) : mainMat); if (glass || bedTube) m.renderOrder = 2; else { m.castShadow = true; m.receiveShadow = true; } m.frustumCulled = false; return m;
       };
@@ -121,7 +125,7 @@ function __nixPost(R, c, H) {
         if (globalThis.__nixStatus) { globalThis.__nixStatus.wheelAcc = swerves.map(function (w) { return +w.acc.toFixed(2); }); globalThis.__nixStatus.steer = swerves.map(function (w) { return +(w.S.rotation.y - w.align).toFixed(2); }); globalThis.__nixStatus.armDeg = armDeg; globalThis.__nixStatus.hop = hop; globalThis.__nixStatus.pa = pa; globalThis.__nixStatus.rest = stArm.rest; globalThis.__nixStatus.ph = ph; globalThis.__nixStatus.armPart = (function () { var i = idx('intake_arm'); if (i < 0) return null; var q = R.parts[i].quaternion; return [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)]; })(); globalThis.__nixStatus.armRange = (function () { var i = idx('intake_arm'); return i < 0 ? null : (c.joints[i] && c.joints[i].joint); })(); }
         spinners.forEach(function (s) { s.grp.rotation.z = s.kind === 'intake' ? -acc.intake * 0.5 : s.kind === 'drum' ? -acc.drum : -acc.drum * 1.5; });
       };
-    }).catch(function (e) { console.warn('nix model failed', e); });
+    }).catch(function (e) { __nixModsSet('10989', 'failed: ' + String(e && e.message || e)); console.warn('nix model failed', e); });
   } catch (e) { console.warn('nix model setup failed', e); }
   return R;
 }

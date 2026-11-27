@@ -54,13 +54,17 @@ function apply(t, edits) {
   let out = '', at = 0; for (const p of pos) { out += t.slice(at, p.i) + p.e.r; at = p.i + p.e.f.length; } return out + t.slice(at);
 }
 const ENGINE = `(function(){var NAME=__NAME__,EDITS=__EDITS__;
-var x=new XMLHttpRequest();x.open('GET',location.origin+'/_next/static/chunks/'+NAME,false);x.send();var t=x.responseText,out=t;
+var S;try{S=globalThis.__nixMods=globalThis.__nixMods||{chunks:{},models:{},errors:[]};}catch(e){S={chunks:{},models:{},errors:[]};}
+var x=new XMLHttpRequest();x.open('GET',location.origin+'/_next/static/chunks/'+NAME,false);x.send();var t=x.responseText,out=t,note='patched';
 try{if(x.status!==200)throw new Error('status '+x.status);var pos=[];
-for(var k=0;k<EDITS.length;k++){var i=t.indexOf(EDITS[k].f);if(i<0||t.indexOf(EDITS[k].f,i+1)>=0)throw new Error('anchor '+k+' not found exactly once');pos.push([i,EDITS[k]]);}
+for(var k=0;k<EDITS.length;k++){var i=t.indexOf(EDITS[k].f);if(i<0||t.indexOf(EDITS[k].f,i+1)>=0)throw new Error('the game changed: edit '+k+' not found exactly once');pos.push([i,EDITS[k]]);}
 pos.sort(function(a,b){return a[0]-b[0]});out='';var at=0;
 for(var m=0;m<pos.length;m++){if(pos[m][0]<at)throw new Error('overlap');out+=t.slice(at,pos[m][0])+pos[m][1].r;at=pos[m][0]+pos[m][1].f.length;}
-out+=t.slice(at);}catch(err){out=t;try{console.warn('[nix] the game changed, running '+NAME+' unmodified:',String(err.message||err));}catch(e){}}
-(0,eval)(out+'\\n//# sourceURL=nix-'+NAME);})();`;
+out+=t.slice(at);}catch(err){out=t;note='unmodified: '+String(err.message||err);try{console.warn('[nix] '+NAME+' runs unmodified:',String(err.message||err));}catch(e){}}
+try{(0,eval)(out+'\\n//# sourceURL=nix-'+NAME);}catch(err2){
+if(out!==t){note='unmodified: the patched code failed ('+String(err2&&err2.message||err2)+')';try{console.warn('[nix] patched '+NAME+' failed, running the original:',err2);}catch(e){}try{(0,eval)(t+'\\n//# sourceURL=orig-'+NAME);}catch(err3){S.errors.push(NAME+': '+String(err3&&err3.message||err3));}}
+else{S.errors.push(NAME+': '+String(err2&&err2.message||err2));}}
+try{S.chunks[NAME]=note;}catch(e){}})();`;
 
 fs.rmSync(OUT, { recursive: true, force: true }); fs.rmSync(STUBS, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'files'), { recursive: true }); fs.mkdirSync(STUBS, { recursive: true });
