@@ -19,7 +19,7 @@ function __spikePost(R, c, H) {
     var inNet = function (o) { if (o.name === "hopper netting") return true; while (o) { if (o === netPart) return true; o = o.parent; } return false; };   // the net is a mesh named "hopper netting"
     var isNum = function (o) { while (o) { if (o.name === 'bumperNumbers' || /^bumperNumber/.test(o.name || '')) return true; o = o.parent; } return false; };
     var clothMat = null; var inBumper = function (o) { var q = o; while (q) { if (q === gameBumper) { if (isNum(o)) return true; if (o.isMesh && !clothMat) clothMat = o.material; return false; } q = q.parent; } return false; };
-    var hideGame = function () { R.root.traverse(function (o) { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !inG(o) && !inBumper(o) && !inNet(o)) { o.visible = false; o.layers.disableAll(); o.layers.enable(31); } }); };
+    var hideGame = function () { R.root.traverse(function (o) { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !inG(o) && !inBumper(o) && !isNum(o) && !inNet(o)) { o.visible = false; o.layers.disableAll(); o.layers.enable(31); } }); };
     hideGame();
     var idx = function (n) { for (var i = 0; i < c.parts.length; i++) if (c.parts[i].name === n) return i; return -1; };
     var jointProgress = function (name, st) {
