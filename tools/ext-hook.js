@@ -17,9 +17,9 @@
   var pick = function () {
     if (rules) return rules;
     var r = bundled, src = G.__nixRulesSrc || 'bundled';
-    try { var a = typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-nix-patches'); if (a) { var q = JSON.parse(a); if (q && q.format === 1 && Array.isArray(q.sets) && cmp(q.ext, VER) === 0) { r = q; src = 'published'; } } } catch (e) { }
+    try { var a = typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-nix-patches'); if (a) { var q = JSON.parse(a); if (q && q.format === 1 && Array.isArray(q.sets) && bundled && q.shell === bundled.shell && (q.rev || 0) >= (bundled.rev || 0)) { r = q; src = 'published'; } } } catch (e) { }
     rules = r; G.__nixRulesPicked = r; G.__nixRulesSrc = src;
-    if (r) { S.rules = src + ' (game build ' + String(r.build).slice(0, 8) + ')'; S.expected = r.sets.map(function (s) { return s.label; }); r.sets.forEach(function (s) { s.done = {}; s.modes = []; }); }
+    if (r) { S.rules = src + ' (rev ' + new Date(r.rev || 0).toISOString().slice(0, 16).replace('T', ' ') + ', game build ' + String(r.build).slice(0, 8) + ')'; S.expected = r.sets.map(function (s) { return s.label; }); r.sets.forEach(function (s) { s.done = {}; s.modes = []; }); }
     return r;
   };
   G.__nixPickRules = pick;

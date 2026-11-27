@@ -80,15 +80,23 @@ for (const f of fs.readdirSync(PATCHED)) {
   console.log(f.padEnd(24), edits.length + ' edits, verified module by module (exact and by shape)');
 }
 const build = JSON.parse(fs.readFileSync(path.join(root, 'cache', 'build.json'), 'utf8')).build;
-const patches = { format: 1, ext: VERSION, build, sets };
+// model files, served to the page at /__nix/<name> by tools/ext-models.js. A release publishes them under content-hashed names in
+// dist/models (fetched from GitHub on first use and cached); a local build keeps them inside the extension.
+const SHELL = 1;            // bump when guard/hook/bridge change in a way older published rules can't work with
+const REPO_RAW = 'https://raw.githubusercontent.com/vrobot-2/nix-10989-rebuilt-sim/master/';
+const MODEL_SRC = { 'robot.json': 'mods/preview/robot.json', 'robot.bin': 'mods/preview/robot.bin', 'robot-484.json': 'mods/preview-484/robot.json', 'robot-484.bin': 'mods/preview-484/robot.bin' };
+if (!process.env.NO293) Object.assign(MODEL_SRC, { 'robot-293.json': 'mods/preview-293/robot.json', 'robot-293.bin': 'mods/preview-293/robot.bin' });
+const models = {};
+for (const [name, rel] of Object.entries(MODEL_SRC)) {
+  const buf = fs.readFileSync(path.join(root, rel)), hash = require('crypto').createHash('sha256').update(buf).digest('hex').slice(0, 12);
+  if (process.env.RELEASE) { const file = name.replace(/(\.\w+)$/, '.' + hash + '$1'), dir = path.join(root, 'dist', 'models'); fs.mkdirSync(dir, { recursive: true }); if (!fs.existsSync(path.join(dir, file))) fs.writeFileSync(path.join(dir, file), buf); models[name] = { url: REPO_RAW + 'dist/models/' + file, size: buf.length, hash }; }
+  else { fs.copyFileSync(path.join(root, rel), path.join(OUT, 'files', name)); models[name] = { url: 'ext:files/' + name, size: buf.length, hash }; }
+}
+const patches = { format: 1, shell: SHELL, rev: Date.now(), ext: VERSION, build, sets, models };
 fs.writeFileSync(path.join(OUT, 'patches.json'), JSON.stringify(patches));
-if (process.env.RELEASE) { fs.mkdirSync(path.join(root, 'dist'), { recursive: true }); fs.writeFileSync(path.join(root, 'dist', 'patches.json'), JSON.stringify(patches)); console.log('wrote dist/patches.json (published patch rules)'); }
+if (process.env.RELEASE) { fs.mkdirSync(path.join(root, 'dist'), { recursive: true }); fs.writeFileSync(path.join(root, 'dist', 'patches.json'), JSON.stringify(patches)); console.log('wrote dist/patches.json and dist/models (published rules and models)'); }
 total = JSON.stringify(patches).length;
-// model data (the team's CAD, full detail)
-for (const f of ['robot.json', 'robot.bin']) { fs.copyFileSync(path.join(root, 'mods', 'preview', f), path.join(OUT, 'files', f)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + f.replace(/\./g, '\\.') + '$', f, ['xmlhttprequest', 'other']); }
-// Team 484 Bruiser's model data (mods/preview-484, built by tools/robot-build-484.js) is served as /__nix/robot-484.json|bin
-for (const tm of process.env.NO293 ? ['484'] : ['484', '293']) for (const f of ['json', 'bin']) { const name = 'robot-' + tm + '.' + f; fs.copyFileSync(path.join(root, 'mods', 'preview-' + tm, 'robot.' + f), path.join(OUT, 'files', name)); rule('^https://rebuilt\\.frsim\\.com/__nix/' + name.replace(/\./g, '\\.') + '$', name, ['xmlhttprequest', 'other']); }
-{ const eng = fs.readFileSync(path.join(__dirname, 'ext-autopatch.js'), 'utf8'), hook = fs.readFileSync(path.join(__dirname, 'ext-hook.js'), 'utf8'); fs.writeFileSync(path.join(OUT, 'guard.js'), 'var __nixBundled = ' + JSON.stringify(patches) + ';\n' + eng + '\n' + hook + '\nvar __nixWorkerSrc = ' + JSON.stringify(fs.readFileSync(path.join(__dirname, 'ext-worker-shim.js'), 'utf8') + '\n' + eng + '\n' + hook) +';\n' + fs.readFileSync(path.join(__dirname, 'nix-guard.js'), 'utf8')); }
+{ const eng = fs.readFileSync(path.join(__dirname, 'ext-autopatch.js'), 'utf8'), hook = fs.readFileSync(path.join(__dirname, 'ext-hook.js'), 'utf8'); fs.writeFileSync(path.join(OUT, 'guard.js'), 'var __nixBundled = ' + JSON.stringify(patches) + ';\n' + eng + '\n' + hook + '\nvar __nixWorkerSrc = ' + JSON.stringify(fs.readFileSync(path.join(__dirname, 'ext-worker-shim.js'), 'utf8') + '\n' + eng + '\n' + hook) +';\n' + fs.readFileSync(path.join(__dirname, 'nix-guard.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'ext-models.js'), 'utf8')); }
 for (const [from, to] of [['ext-bridge.js', 'bridge.js'], ['ext-popup.html', 'popup.html'], ['ext-popup.js', 'popup.js']]) fs.copyFileSync(path.join(__dirname, from), path.join(OUT, to));
 fs.mkdirSync(path.join(OUT, 'fonts'), { recursive: true }); for (const ff of fs.readdirSync(path.join(__dirname, 'fonts'))) fs.copyFileSync(path.join(__dirname, 'fonts', ff), path.join(OUT, 'fonts', ff));   // Inter, Space Grotesk, JetBrains Mono (OFL) for the mod menu
 fs.writeFileSync(path.join(OUT, 'rules.json'), JSON.stringify(rules, null, 1));

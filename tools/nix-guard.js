@@ -126,7 +126,7 @@
     navigator.serviceWorker.register = function () { return Promise.reject(new DOMException('service workers are turned off by the mods extension', 'SecurityError')); };
     navigator.serviceWorker.getRegistrations().then(rs => {
       if (!rs.length) return;
-      return Promise.all(rs.map(r => r.unregister())).then(() => (self.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : null)).then(() => {
+      return Promise.all(rs.map(r => r.unregister())).then(() => (self.caches ? caches.keys().then(ks => Promise.all(ks.filter(k => !/^nix-/.test(k)).map(k => caches.delete(k)))) : null)).then(() => {
         let done = false; try { done = sessionStorage.getItem('nixSwReload') === '1'; sessionStorage.setItem('nixSwReload', '1'); } catch (e) { }
         if (!done) location.reload();
       });
