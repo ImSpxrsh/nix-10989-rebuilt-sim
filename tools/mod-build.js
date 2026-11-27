@@ -40,7 +40,7 @@ const custom484 = `;en.push((()=>{let b=en.find(e=>e.number===2056),o=${JSON.str
   `drive:{...b.drive,modules:[[G.modules[3].steer[0],G.modules[1].steer[2]],[G.modules[3].steer[0],-G.modules[1].steer[2]],[-G.modules[3].steer[0],G.modules[1].steer[2]],[-G.modules[3].steer[0],-G.modules[1].steer[2]]],maxSpeed:o.drive.feel.maxSpeed,feel:{...b.drive.feel,maxSpeed:o.drive.feel.maxSpeed}},` +
   `intake:{...b.intake,rate:o.intake.rate},feed:{...b.feed,lanes:[T[2]],places:b.feed.places.map(p=>[p[0]+T[0]-.13335,p[1],-p[2]])},` +
   `hopper:{...b.hopper,capacity:o.hopperCapacity,safeSpot:[b.hopper.safeSpot[0],b.hopper.safeSpot[1],-b.hopper.safeSpot[2]],net:{...b.hopper.net,covers:b.hopper.net.covers.map((c,k)=>k===0?{...c,circle:[T[0],T[2],c.circle[2]]}:(c.z?{...c,z:[-c.z[1],-c.z[0]]}:c))}},` +
-  `brain:{...b.brain,...(o.brain||{})},shooter:{...b.shooter,axis:[A[0],A[1]],fireRate:o.shooter.fireRate,turret:{...b.shooter.turret,pivot:[T[0],T[2]],range:[-Math.PI,Math.PI]}}};})());`;
+  `brain:{...b.brain,...(o.brain||{})},...(o.trenchCut?{trenchCut:o.trenchCut}:{}),shooter:{...b.shooter,axis:[A[0],A[1]],fireRate:o.shooter.fireRate,turret:{...b.shooter.turret,pivot:[T[0],T[2]],range:[-Math.PI,Math.PI]}}};})());`;
 const wrapTry = x => 'try{' + x.replace(/^;/, '') + '}catch(e){(globalThis.__nixMods=globalThis.__nixMods||{chunks:{},models:{},errors:[]}).errors.push(String(e&&e.message||e));try{console.warn("[nix] a custom robot failed to build:",e)}catch(x){}}';
 patch(tail, tail + wrapTry(custom) + ';' + wrapTry(custom484) + ';', 'custom robots 10989 and 484');
 fs.writeFileSync(path.join(OUT, ROSTER), s);

@@ -72,5 +72,9 @@
  "brain": {
   "maxShotSpeed": 3.2,
   "_note": "robot speed (m/s) up to which it still fires; base 2056 is 3.7 of 4.42 (84%), this is a little less reliable on the move"
+ },
+ "trenchCut": {
+  "armX": 0.2,
+  "_note": "the TRENCH arm sits 0.2 m from the robot centre toward the intake, in the low part of the robot between the intake frame and the turret (an estimate, tune it). No end given = intake first. Their code: AlignToTrench locks heading to 0 or 180 deg; the hood drops to -2 deg near the trench."
  }
 }
