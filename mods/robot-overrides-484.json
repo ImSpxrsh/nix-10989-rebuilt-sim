@@ -17,7 +17,7 @@
   "_note": "intake 30 bps"
  },
  "shooter": {
-  "fireRate": 8,
+  "fireRate": 7,
   "_note": "2 Kraken flywheel motors (ids 9, 10), adjustable hood, drum + 118-2017-style indexer (mag, swim, kicker)"
  },
  "turret": {
