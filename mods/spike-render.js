@@ -17,9 +17,9 @@ function __spikePost(R, c, H) {
     var gameBumper = idx0('bumpers') >= 0 ? R.parts[idx0('bumpers')] : null;                      // the game's own bumper part (alliance colour and the number live here)
     var netPart = idx0('net') >= 0 ? R.parts[idx0('net')] : null;                                         // Bruiser has a net over its hopper: keep the game's net visible
     var inNet = function (o) { if (o.name === "hopper netting") return true; while (o) { if (o === netPart) return true; o = o.parent; } return false; };   // the net is a mesh named "hopper netting"
-    var isNum = function (o) { while (o) { if (o.name === 'bumperNumbers' || /^bumperNumber/.test(o.name || '')) return true; o = o.parent; } return false; };
-    var clothMat = null; var inBumper = function (o) { var q = o; while (q) { if (q === gameBumper) { if (isNum(o)) return true; if (o.isMesh && !clothMat) clothMat = o.material; return false; } q = q.parent; } return false; };
-    var hideGame = function () { R.root.traverse(function (o) { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !inG(o) && !inBumper(o) && !isNum(o) && !inNet(o)) { o.visible = false; o.layers.disableAll(); o.layers.enable(31); } }); };
+    var numMat = null; var isNum0 = function (o) { while (o) { if (o.name === 'bumperNumbers' || /^bumperNumber/.test(o.name || '')) return true; o = o.parent; } return false; };
+    var isNum = isNum0; R.root.traverse(function (o) { if (o.isMesh && !numMat && isNum0(o)) numMat = o.material; }); var clothMat = null; var inBumper = function (o) { var q = o; while (q) { if (q === gameBumper) { if (isNum0(o) && o.isMesh && !numMat) numMat = o.material; if (o.isMesh && !clothMat) clothMat = o.material; return false; } q = q.parent; } return false; };
+    var hideGame = function () { R.root.traverse(function (o) { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !inG(o) && !inBumper(o) && !inNet(o)) { o.visible = false; o.layers.disableAll(); o.layers.enable(31); } }); };
     hideGame();
     var idx = function (n) { for (var i = 0; i < c.parts.length; i++) if (c.parts[i].name === n) return i; return -1; };
     var jointProgress = function (name, st) {
@@ -77,7 +77,11 @@ function __spikePost(R, c, H) {
         var box = function (a, b) { var F = [[0, 1, 2], [1, 2, 0], [2, 0, 1]]; F.forEach(function (q) { [0, 1].forEach(function (sd) { var base = P.length / 3; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (d) { var p = []; p[q[0]] = d[0] ? b[q[0]] : a[q[0]]; p[q[1]] = d[1] ? b[q[1]] : a[q[1]]; p[q[2]] = sd ? b[q[2]] : a[q[2]]; P.push(p[0], p[1], p[2]); }); if (sd) I.push(base, base + 1, base + 2, base, base + 2, base + 3); else I.push(base, base + 2, base + 1, base, base + 3, base + 2); }); }); };
         box([fl, y0, -bw], [bl, y1, bw]); box([-bl, y0, -bw], [-fl, y1, bw]); box([-fl, y0, fw], [fl, y1, bw]); box([-fl, y0, -bw], [fl, y1, -fw]);
         var geo = new t.ld(); geo.setAttribute('position', new t.f5(new Float32Array(P), 3)); geo.setIndex(new t.f5(new Uint32Array(I), 1)); geo.computeVertexNormals();
-        var bm = new t.kE(geo, clothMat || new Std({ color: H === 'red' ? 0xc0392b : 0x1d4fd6, roughness: 0.9, metalness: 0 })); bm.name = 'spike-bumper'; bm.castShadow = true; bm.receiveShadow = true; G.add(bm); })();
+        var bm = new t.kE(geo, clothMat || new Std({ color: H === 'red' ? 0xc0392b : 0x1d4fd6, roughness: 0.9, metalness: 0 })); bm.name = 'spike-bumper'; bm.castShadow = true; bm.receiveShadow = true; G.add(bm);
+        // numbers: the game's own numeral texture on flat panels, at the left end of every side (seen from outside)
+        var bn = c.bumperNumber; if (numMat && bn) { var nh = bn.layout.height, pad = 0.08 + (bn.numeral.embolden || 0) / 2, pw = (bn.numeral.width + 2 * pad) * nh, ph = (1 + 2 * pad) * nh, yc = y0 + (y1 - y0) * (bn.layout.centre || 0.5), ins = bn.layout.inset || 0.05;
+          [[1, 0, bl, bw], [-1, 0, bl, bw], [0, 1, bw, bl], [0, -1, bw, bl]].forEach(function (q) { var nx = q[0], nz = q[1], out = q[2] + 0.002, half = q[3], th = Math.atan2(nx, nz), rx = Math.cos(th), rz = -Math.sin(th), along = -(half - ins - pw / 2);
+            var pm = new t.kE(new t.CQ(pw, ph), numMat); pm.position.set(nx * out + rx * along, yc, nz * out + rz * along); pm.rotation.y = th; pm.renderOrder = 3; pm.name = 'spike-bumper-number'; G.add(pm); }); } })();
       // ---- Dye Rotor (spins about the vertical through its hub) and the trigger roller ----
       spinsOf(/^rotor/).forEach(function (n) { addSpin(G, n, ZERO, 'rotor', 1); });
       spinsOf(/^trigger_roller/).forEach(function (n) { addSpin(G, n, ZERO, 'feeder_roller_1'); });
