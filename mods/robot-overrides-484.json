@@ -13,8 +13,8 @@
   "_note": "4.42 m/s = the team code MAX_SPEED (14.5 ft/s). Module spacing in CAD is about 0.53 x 0.46 m vs 2056 0.50 x 0.60 m."
  },
  "intake": {
-  "rate": 8,
-  "_note": "intake 8 bps (the user first said 15, then corrected to 8)"
+  "rate": 30,
+  "_note": "intake 30 bps"
  },
  "shooter": {
   "fireRate": 8,
