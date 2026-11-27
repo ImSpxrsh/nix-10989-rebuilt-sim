@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Phoenix render</title>
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style></head><body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Offline renderer for the technical binder: loads the subsystem-split CAD (mods/render-split) and returns transparent WebP frames.
+(function () {
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setClearColor(0x000000, 0); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(renderer.domElement);
+  var scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 10, 20000), root = new THREE.Group(), spin = new THREE.Group();
+  root.rotation.x = -Math.PI / 2; spin.add(root); scene.add(spin);                     // CAD is z-up: tip it so z is up
+  // environment: a painted studio sky (gradient with two soft boxes), prefiltered, so the metal has something to reflect
+  (function () {
+    var c = document.createElement('canvas'); c.width = 1024; c.height = 512; var g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
+    gr.addColorStop(0, '#f6f3ee'); gr.addColorStop(0.5, '#a9aeb6'); gr.addColorStop(0.52, '#6b7079'); gr.addColorStop(1, '#2a2d33'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+    [[250, 150, 200, 90], [720, 170, 170, 80], [500, 60, 260, 40]].forEach(function (r) { var rg = g.createRadialGradient(r[0], r[1], 5, r[0], r[1], r[2]); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(r[0] - r[2], r[1] - r[3] * 1.4, r[2] * 2, r[3] * 2.8); });
+    var tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping; tex.encoding = THREE.sRGBEncoding;
+    var pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(tex).texture; pm.dispose();
+  })();
+  var key = new THREE.DirectionalLight(0xffffff, 2.4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; scene.add(key); scene.add(key.target);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 0.5));
+  var ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.ShadowMaterial({ opacity: 0.28 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; spin.add(ground);
+  var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2, flatShading: true, side: THREE.DoubleSide });
+  mat.onBeforeCompile = function (sh) {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float matc;\nvarying float vMat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = matc;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMat;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n float mc = floor(vMat+0.5);\n if(mc==1.){metalnessFactor=0.92;roughnessFactor=0.34;} else if(mc==2.){metalnessFactor=0.7;roughnessFactor=0.42;} else if(mc==3.){metalnessFactor=0.0;roughnessFactor=0.85;} else if(mc==4.){metalnessFactor=1.0;roughnessFactor=0.26;} else if(mc==7.){metalnessFactor=0.0;roughnessFactor=0.92;} else if(mc==5.){metalnessFactor=0.0;roughnessFactor=0.3;} else {metalnessFactor=0.2;roughnessFactor=0.55;}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if(floor(vMat+0.5)==5.) totalEmissiveRadiance += diffuseColor.rgb*0.9;');
+  };
+  var glass = new THREE.MeshStandardMaterial({ color: 0xcfe6f2, transparent: true, opacity: 0.34, roughness: 0.1, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
+  var fabric = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xc8190f).convertSRGBToLinear(), roughness: 0.85, metalness: 0 });
+  var groups = {}, ready = false;
+  Promise.all([fetch('robot.json').then(function (r) { return r.json(); }), fetch('robot.bin').then(function (r) { return r.arrayBuffer(); })]).then(function (a) {
+    var M = a[0], B = a[1];
+    M.groups.forEach(function (g) {
+      var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B, g.pos, g.vertices * 3).slice(), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(B, g.col, g.vertices * 3).slice(), 3, true)); geo.setAttribute('matc', new THREE.BufferAttribute(new Uint8Array(B, g.mat, g.vertices).slice(), 1));
+      geo.setIndex(new THREE.BufferAttribute(new Uint32Array(B, g.idx, g.triangles * 3).slice(), 1)); geo.computeVertexNormals();
+      var isGlass = /_glass$|slide_glass$/.test(g.name), m = new THREE.Mesh(geo, isGlass ? glass : g.name === 'bumper_fabric' ? fabric : mat);
+      m.castShadow = !isGlass; m.receiveShadow = true; m.frustumCulled = false; if (isGlass) m.renderOrder = 2; m.visible = false; root.add(m); groups[g.name] = m;
+    });
+    ready = true; window.__ready = true; window.__groups = Object.keys(groups);
+  });
+  // setView({names:[regex strings], angle:deg, elev:deg, w,h, margin})
+  window.setView = function (o) {
+    var res = (o.names || ['.*']).map(function (s) { return new RegExp('^(' + s + ')$'); }), box = new THREE.Box3(), any = false;
+    Object.keys(groups).forEach(function (n) { var on = res.some(function (r) { return r.test(n); }); groups[n].visible = on; if (on) { groups[n].geometry.computeBoundingBox(); box.union(groups[n].geometry.boundingBox); any = true; } });
+    if (!any) return 'no groups';
+    var w = o.w || 1200, h = o.h || 800; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix();
+    var c = new THREE.Vector3(); box.getCenter(c); var cc = new THREE.Vector3(c.x, c.z, -c.y), size = new THREE.Vector3(); box.getSize(size); var r = Math.hypot(size.x, size.y, size.z) / 2;
+    ground.position.set(0, box.min.z - 0.3, 0);
+    spin.position.set(-cc.x, -box.min.z, -cc.z); root.position.set(0, 0, 0); spin.rotation.y = 0;       // floor at y = 0, robot centred
+    spin.updateMatrixWorld(true);
+    var pivot = new THREE.Vector3(0, (box.max.z - box.min.z) / 2, 0), ang = (o.angle || 0) * Math.PI / 180, el = (o.elev == null ? 22 : o.elev) * Math.PI / 180, d = r / Math.sin(cam.fov * Math.PI / 360) * (o.margin || 1.0);
+    // turntable: rotate the camera around the vertical axis through the model centre
+    cam.position.set(Math.sin(ang) * Math.cos(el) * d, pivot.y + Math.sin(el) * d, Math.cos(ang) * Math.cos(el) * d); cam.lookAt(pivot);
+    key.position.set(Math.sin(ang - 0.7) * r * 3, r * 3.2, Math.cos(ang - 0.7) * r * 3); key.target.position.copy(pivot);
+    var s = r * 1.6; key.shadow.camera.left = -s; key.shadow.camera.right = s; key.shadow.camera.top = s; key.shadow.camera.bottom = -s; key.shadow.camera.near = 1; key.shadow.camera.far = r * 8; key.shadow.camera.updateProjectionMatrix();
+    renderer.render(scene, cam); return 'ok';
+  };
+  window.snap = function (type, q) { renderer.render(scene, cam); return renderer.domElement.toDataURL(type || 'image/webp', q || 0.88); };
+})();
+</script></body></html>
