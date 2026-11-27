@@ -100,7 +100,7 @@
     const cfg = () => { try { return JSON.parse(document.documentElement.getAttribute('data-nix-settings') || '{}'); } catch (e) { return {}; } };
     const place = () => {
       const a = [].slice.call(document.querySelectorAll('header a, nav a, a[href="/"]')).find(n => { if (n.id === 'nix-mods-badge') return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.top < 90 && r.left < 320; });
-      if (a) { const r = a.getBoundingClientRect(); el.style.left = Math.round(r.right + 10) + 'px'; el.style.top = Math.max(4, Math.round(r.top + (r.height - 22) / 2)) + 'px'; } else { el.style.left = '12px'; el.style.top = '6px'; }
+      const mk = document.getElementById('nix-m-mark'); if (mk && mk.getBoundingClientRect().width) { const r = mk.getBoundingClientRect(); el.style.left = Math.round(r.right + 12) + 'px'; el.style.top = Math.max(4, Math.round(r.top + (r.height - 22) / 2)) + 'px'; } else if (a) { const r = a.getBoundingClientRect(); el.style.left = Math.round(r.right + 10) + 'px'; el.style.top = Math.max(4, Math.round(r.top + (r.height - 22) / 2)) + 'px'; } else { el.style.left = '12px'; el.style.top = '6px'; }
       if (rb) { const r2 = el.getBoundingClientRect(); rb.style.left = Math.round(r2.right + 6) + 'px'; rb.style.top = el.style.top; }
       if (box) { box.style.left = el.style.left; box.style.top = (parseInt(el.style.top, 10) + 30) + 'px'; }
     };
@@ -113,7 +113,10 @@
       place();
     };
     const font = () => { try { var xid = document.documentElement.getAttribute('data-nix-ext-id'); if (xid && !document.getElementById('nix-mods-font')) { var st = document.createElement('style'); st.id = 'nix-mods-font'; st.textContent = '@font-face{font-family:"NixArchivo";src:url(chrome-extension://' + xid + '/fonts/archivo.woff2) format("woff2");font-weight:100 900}'; document.documentElement.appendChild(st); } } catch (e) { } };
-    const tick = () => { try { font(); render(); } catch (e) { } };
+    // the M (mods) mark next to the site's FRS logo in the navbar: white tile, logo height, small gap
+    const M_SVG = "<svg style=\"height:100%;width:auto;display:block\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 318\" role=\"img\" aria-label=\"FRS Mods\"><path d=\"M81 0L122 0C129 0 133 3 136 9L200 120L264 9C267 3 271 0 278 0L391 0C397 0 400 3 400 9L400 309C400 315 397 318 391 318L320 318C314 318 311 315 311 309L311 156L238 260C234 266 230 268 223 268L177 268C170 268 166 266 162 260L89 156L89 309C89 315 86 318 80 318L9 318C3 318 0 315 0 309L0 83C0 36 35 0 81 0Z\" fill=\"#0c0c0d\"/><path d=\"M170 20L230 20C237 20 240 26 236 32L207 80C203 86 197 86 193 80L164 32C160 26 163 20 170 20Z\" fill=\"#F91418\"/></svg>";
+    const markM = () => { try { if (cfg().badge === false || ((window.__nixMods || {}).rules || '').indexOf('off') === 0) { const o = document.getElementById('nix-m-mark'); if (o) o.remove(); return; } const logo = document.querySelector('svg[viewBox="0 0 1018 318"]'); if (!logo || (logo.nextElementSibling && logo.nextElementSibling.id === 'nix-m-mark')) return; const old = document.getElementById('nix-m-mark'); if (old) old.remove(); const t = document.createElement('span'); t.id = 'nix-m-mark'; t.title = 'FRS Mods'; const lh = logo.getBoundingClientRect().height || 0; t.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;box-sizing:content-box;height:' + (lh ? lh + 'px' : '1.3em') + ';padding:' + (lh ? Math.round(lh * 0.22) + 'px' : '.28em') + ';background:#fff;margin:' + (lh ? -Math.round(lh * 0.22) + 'px 0 ' + -Math.round(lh * 0.22) + 'px ' + Math.round(lh * 0.4) + 'px' : '-.28em 0 -.28em .5em') + ';vertical-align:middle;flex:none'; t.innerHTML = M_SVG; logo.insertAdjacentElement('afterend', t); } catch (e) { } };
+    const tick = () => { try { font(); markM(); render(); } catch (e) { } };
     setInterval(tick, 1000); document.addEventListener('DOMContentLoaded', tick); tick();
   } catch (e) { }
 })();

@@ -99,12 +99,14 @@ total = JSON.stringify(patches).length;
 { const eng = fs.readFileSync(path.join(__dirname, 'ext-autopatch.js'), 'utf8'), hook = fs.readFileSync(path.join(__dirname, 'ext-hook.js'), 'utf8'); fs.writeFileSync(path.join(OUT, 'guard.js'), 'var __nixBundled = ' + JSON.stringify(patches) + ';\n' + eng + '\n' + hook + '\nvar __nixWorkerSrc = ' + JSON.stringify(fs.readFileSync(path.join(__dirname, 'ext-worker-shim.js'), 'utf8') + '\n' + eng + '\n' + hook) +';\n' + fs.readFileSync(path.join(__dirname, 'nix-guard.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'ext-models.js'), 'utf8')); }
 for (const [from, to] of [['ext-bridge.js', 'bridge.js'], ['ext-popup.html', 'popup.html'], ['ext-popup.js', 'popup.js']]) fs.copyFileSync(path.join(__dirname, from), path.join(OUT, to));
 fs.mkdirSync(path.join(OUT, 'fonts'), { recursive: true }); for (const ff of fs.readdirSync(path.join(__dirname, 'fonts'))) fs.copyFileSync(path.join(__dirname, 'fonts', ff), path.join(OUT, 'fonts', ff));   // Inter, Space Grotesk, JetBrains Mono (OFL) for the mod menu
+fs.mkdirSync(path.join(OUT, 'icons'), { recursive: true }); for (const ff of fs.readdirSync(path.join(__dirname, 'brand', 'icons'))) fs.copyFileSync(path.join(__dirname, 'brand', 'icons', ff), path.join(OUT, 'icons', ff));   // the M logo (tools/brand)
 fs.writeFileSync(path.join(OUT, 'rules.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
   manifest_version: 3, name: process.env.NO293 ? 'FRS Mods: Phoenix (10989) and Bruiser (484)' : 'FRS Mods: Phoenix (10989), Bruiser (484) and SPIKE (293)', version: VERSION,
   description: 'Adds team 10989 BLAST Robotics Phoenix as a selectable robot. Carries only edits, downloads the game files from the site and patches them in your browser. Patches the game as it loads and keeps working across small game updates.',
   content_scripts: [{ matches: ['https://rebuilt.frsim.com/*'], js: ['guard.js'], run_at: 'document_start', world: 'MAIN', all_frames: false }, { matches: ['https://rebuilt.frsim.com/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }],
-  action: { default_title: 'FRS Mods', default_popup: 'popup.html' },
+  icons: { 16: 'icons/icon16.png', 32: 'icons/icon32.png', 48: 'icons/icon48.png', 128: 'icons/icon128.png' },
+  action: { default_title: 'FRS Mods', default_popup: 'popup.html', default_icon: { 16: 'icons/icon16.png', 32: 'icons/icon32.png' } },
   permissions: ['declarativeNetRequest', 'storage', 'scripting'], host_permissions: ['https://rebuilt.frsim.com/*'],
   declarative_net_request: { rule_resources: [{ id: 'nix', enabled: true, path: 'rules.json' }] },
   web_accessible_resources: [{ resources: ['files/*', 'fonts/*'], matches: ['https://rebuilt.frsim.com/*'] }]

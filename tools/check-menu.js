@@ -1,7 +1,8 @@
 'use strict';
 // Launches FRS with the extension (debug port), checks the badge and the retry button, opens the popup (mod menu), flips a switch and checks the page sees it.
 const { spawnSync } = require('child_process'), fs = require('fs'), path = require('path');
-const PORT = 9366, sleep = ms => new Promise(r => setTimeout(r, ms));
+const PORT = 9400 + Math.floor(Math.random() * 500),   // a fresh port each run, so a window left by an earlier run is never reused
+  sleep = ms => new Promise(r => setTimeout(r, ms));
 async function cdp(wsUrl) { const ws = new WebSocket(wsUrl); await new Promise(r => ws.addEventListener('open', r)); let id = 0;
   const call = (method, params) => new Promise(res => { const my = ++id, h = e => { const m = JSON.parse(e.data); if (m.id === my) { ws.removeEventListener('message', h); res(m.result); } }; ws.addEventListener('message', h); ws.send(JSON.stringify({ id: my, method, params })); });
   return { call, ev: async x => (await call('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result.value, close: () => ws.close() }; }
@@ -20,5 +21,5 @@ async function cdp(wsUrl) { const ws = new WebSocket(wsUrl); await new Promise(r
   fs.mkdirSync(path.join(__dirname, '..', 'results'), { recursive: true }); const shot = await U.call('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(__dirname, '..', 'results', 'popup.png'), Buffer.from(shot.data, 'base64')); console.log('SHOT    results/popup.png');
   await U.ev("(function(){var c=document.getElementById('phoenix');c.checked=false;c.dispatchEvent(new Event('change'));return 1})()"); await sleep(1500);
   console.log('PAGE after switching Phoenix off:', await P.ev("document.documentElement.getAttribute('data-nix-settings')"));
-  U.close(); P.close(); process.exit(0);
+  U.close(); P.close(); try { const b = await (await fetch('http://127.0.0.1:' + PORT + '/json/version')).json(); const bw = new WebSocket(b.webSocketDebuggerUrl); await new Promise(r => bw.addEventListener('open', r)); bw.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await sleep(500); } catch (e) { } process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

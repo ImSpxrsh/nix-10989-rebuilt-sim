@@ -13,7 +13,7 @@ body{width:356px;background:var(--bg);color:var(--ink);font:500 13px/1.4 var(--s
 @keyframes blink{50%{opacity:.25}}
 .r{opacity:0;animation:rise .42s var(--ease) forwards;animation-delay:calc(var(--i,0) * 45ms)}
 header{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
-.mark{width:52px;background:var(--y);color:#0c0c0d;display:grid;place-items:center;font:800 13px/1 var(--sans);letter-spacing:.04em;flex:none}
+.mark{width:52px;background:#fff;color:#0c0c0d;display:grid;place-items:center;font:800 13px/1 var(--sans);letter-spacing:.04em;flex:none}
 .title{padding:11px 14px;flex:1;min-width:0}
 h1{font:800 17px/1 var(--sans);letter-spacing:.02em;text-transform:uppercase}
 .ver{font:500 11px/1 var(--mono);color:var(--mute);margin-top:6px;letter-spacing:.02em}
@@ -59,7 +59,7 @@ button:hover{background:#fde047}button.sec:hover{background:var(--blk2)}button:a
 .foot{font:500 10px/1.4 var(--mono);color:var(--faint);margin-top:12px;text-transform:uppercase;letter-spacing:.06em}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.r{opacity:1}}
 </style></head><body>
-<header class="r" style="--i:0"><div class="mark">FRS</div><div class="title"><h1>FRS Mods</h1><div class="ver" id="ver"></div></div><a id="update" target="_blank"></a></header>
+<header class="r" style="--i:0"><div class="mark"><svg style="width:28px;height:auto;fill:#0c0c0d" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 318" role="img" aria-label="FRS Mods"><path d="M81 0L122 0C129 0 133 3 136 9L200 120L264 9C267 3 271 0 278 0L391 0C397 0 400 3 400 9L400 309C400 315 397 318 391 318L320 318C314 318 311 315 311 309L311 156L238 260C234 266 230 268 223 268L177 268C170 268 166 266 162 260L89 156L89 309C89 315 86 318 80 318L9 318C3 318 0 315 0 309L0 83C0 36 35 0 81 0Z" fill="currentColor"/><path d="M170 20L230 20C237 20 240 26 236 32L207 80C203 86 197 86 193 80L164 32C160 26 163 20 170 20Z" fill="#F91418"/></svg></div><div class="title"><h1>FRS Mods</h1><div class="ver" id="ver"></div></div><a id="update" target="_blank"></a></header>
 <main>
 <div class="status r" style="--i:1"><div id="status" class="warn"><span class="sq"></span><span id="stext">Checking</span><span class="chev">+</span></div><div id="detail"><div id="lines"></div></div></div>
 
