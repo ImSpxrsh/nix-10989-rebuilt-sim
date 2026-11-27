@@ -76,3 +76,19 @@
     setInterval(tick, 1000); document.addEventListener('DOMContentLoaded', tick); tick();
   } catch (e) { }
 })();
+
+// ---- service worker: the site's own worker can answer game-file requests from its cache, which would bypass the extension's redirects. Remove it and stop it coming back. ----
+(function () {
+  'use strict';
+  try {
+    if (!('serviceWorker' in navigator) || window.__nixSwGuard) return; window.__nixSwGuard = 1;
+    navigator.serviceWorker.register = function () { return Promise.reject(new DOMException('service workers are turned off by the mods extension', 'SecurityError')); };
+    navigator.serviceWorker.getRegistrations().then(rs => {
+      if (!rs.length) return;
+      return Promise.all(rs.map(r => r.unregister())).then(() => (self.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : null)).then(() => {
+        let done = false; try { done = sessionStorage.getItem('nixSwReload') === '1'; sessionStorage.setItem('nixSwReload', '1'); } catch (e) { }
+        if (!done) location.reload();
+      });
+    }).catch(() => { });
+  } catch (e) { }
+})();
