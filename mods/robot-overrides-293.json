@@ -52,8 +52,8 @@
   "intakeRate": 12,
   "fireRate": 8,
   "spread": {
-    "pitchDeg": 3,
-    "yawDeg": 3.5,
+    "pitchDeg": 2.5,
+    "yawDeg": 2,
     "speedPct": 12
   },
   "intakeJump": {
