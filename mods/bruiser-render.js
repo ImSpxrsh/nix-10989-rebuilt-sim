@@ -14,8 +14,10 @@ function __bruPost(R, c, H) {
     // the game's bumper is a group of meshes under the chassis part that is not itself one of the robot's parts: keep it visible
     var idx0 = function (n) { for (var i = 0; i < c.parts.length; i++) if (c.parts[i].name === n) return i; return -1; };
     var gameBumper = idx0('bumpers') >= 0 ? R.parts[idx0('bumpers')] : null;                      // the game's own bumper part (alliance colour and the number live here)
+    var netPart = idx0('net') >= 0 ? R.parts[idx0('net')] : null;                                         // Bruiser has a net over its hopper: keep the game's net visible
+    var inNet = function (o) { if (o.name === "hopper netting") return true; while (o) { if (o === netPart) return true; o = o.parent; } return false; };   // the net is a mesh named "hopper netting"
     var inBumper = function (o) { while (o) { if (o === gameBumper) return true; o = o.parent; } return false; };
-    var hideGame = function () { R.root.traverse(function (o) { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !inG(o) && !inBumper(o)) { o.visible = false; o.layers.disableAll(); o.layers.enable(31); } }); };
+    var hideGame = function () { R.root.traverse(function (o) { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !inG(o) && !inBumper(o) && !inNet(o)) { o.visible = false; o.layers.disableAll(); o.layers.enable(31); } }); };
     hideGame();
     var idx = function (n) { for (var i = 0; i < c.parts.length; i++) if (c.parts[i].name === n) return i; return -1; };
     var jointProgress = function (name, st) {
