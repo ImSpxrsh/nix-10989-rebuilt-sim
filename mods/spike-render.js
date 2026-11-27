@@ -17,7 +17,8 @@ function __spikePost(R, c, H) {
     var gameBumper = idx0('bumpers') >= 0 ? R.parts[idx0('bumpers')] : null;                      // the game's own bumper part (alliance colour and the number live here)
     var netPart = idx0('net') >= 0 ? R.parts[idx0('net')] : null;                                         // Bruiser has a net over its hopper: keep the game's net visible
     var inNet = function (o) { if (o.name === "hopper netting") return true; while (o) { if (o === netPart) return true; o = o.parent; } return false; };   // the net is a mesh named "hopper netting"
-    var inBumper = function (o) { while (o) { if (o === gameBumper) return true; o = o.parent; } return false; };
+    var isNum = function (o) { while (o) { if (o.name === 'bumperNumbers' || /^bumperNumber/.test(o.name || '')) return true; o = o.parent; } return false; };
+    var clothMat = null; var inBumper = function (o) { var q = o; while (q) { if (q === gameBumper) { if (isNum(o)) return true; if (o.isMesh && !clothMat) clothMat = o.material; return false; } q = q.parent; } return false; };
     var hideGame = function () { R.root.traverse(function (o) { if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !inG(o) && !inBumper(o) && !inNet(o)) { o.visible = false; o.layers.disableAll(); o.layers.enable(31); } }); };
     hideGame();
     var idx = function (n) { for (var i = 0; i < c.parts.length; i++) if (c.parts[i].name === n) return i; return -1; };
@@ -71,6 +72,12 @@ function __spikePost(R, c, H) {
       if (globalThis.__spkMarkers) { [[-0.7, 0xff0000], [0.7, 0x00ff00]].forEach(function (q) { var mk = new t.kE(new t.o1(0.05, 0.05, 0.6, 12), new Std({ color: q[1], emissive: q[1] })); mk.position.set(q[0], 0.3, 0); G.add(mk); }); var ml = new t.kE(new t.o1(0.05, 0.05, 0.6, 12), new Std({ color: 0x0000ff, emissive: 0x0000ff })); ml.position.set(0, 0.3, 0.6); G.add(ml); }
       // ---- static: body, glass ----
       add(G, 'body'); add(G, 'glass');
+      // ---- bumpers: one full rectangle (frame to bumper outline), in the game's own bumper cloth so it keeps the alliance colour ----
+      (function () { var bl = c.bumper.length / 2, bw = c.bumper.width / 2, fl = c.frame.length / 2, fw = c.frame.width / 2, y0 = c.bumper.bottom, y1 = c.bumper.top, P = [], I = [];
+        var box = function (a, b) { var F = [[0, 1, 2], [1, 2, 0], [2, 0, 1]]; F.forEach(function (q) { [0, 1].forEach(function (sd) { var base = P.length / 3; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (d) { var p = []; p[q[0]] = d[0] ? b[q[0]] : a[q[0]]; p[q[1]] = d[1] ? b[q[1]] : a[q[1]]; p[q[2]] = sd ? b[q[2]] : a[q[2]]; P.push(p[0], p[1], p[2]); }); if (sd) I.push(base, base + 1, base + 2, base, base + 2, base + 3); else I.push(base, base + 2, base + 1, base, base + 3, base + 2); }); }); };
+        box([fl, y0, -bw], [bl, y1, bw]); box([-bl, y0, -bw], [-fl, y1, bw]); box([-fl, y0, fw], [fl, y1, bw]); box([-fl, y0, -bw], [fl, y1, -fw]);
+        var geo = new t.ld(); geo.setAttribute('position', new t.f5(new Float32Array(P), 3)); geo.setIndex(new t.f5(new Uint32Array(I), 1)); geo.computeVertexNormals();
+        var bm = new t.kE(geo, clothMat || new Std({ color: H === 'red' ? 0xc0392b : 0x1d4fd6, roughness: 0.9, metalness: 0 })); bm.name = 'spike-bumper'; bm.castShadow = true; bm.receiveShadow = true; G.add(bm); })();
       // ---- Dye Rotor (spins about the vertical through its hub) and the trigger roller ----
       spinsOf(/^rotor/).forEach(function (n) { addSpin(G, n, ZERO, 'rotor', 1); });
       spinsOf(/^trigger_roller/).forEach(function (n) { addSpin(G, n, ZERO, 'feeder_roller_1'); });

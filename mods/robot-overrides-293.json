@@ -52,9 +52,9 @@
   "intakeRate": 12,
   "fireRate": 8,
   "spread": {
-    "pitchDeg": 2,
-    "yawDeg": 2.5,
-    "speedPct": 8
+    "pitchDeg": 3,
+    "yawDeg": 3.5,
+    "speedPct": 12
   },
   "intakeJump": {
     "entrySpeed": [
@@ -62,5 +62,21 @@
       1.8
     ],
     "kickSpeed": 6.5
-  }
+  },
+  "bumperNumber": {
+    "numeral": {
+      "face": "blocky numerals like the white 293 on their bumpers",
+      "width": 2.1,
+      "embolden": 0.04,
+      "path": "M0 0H0.62V0.17H0ZM0.44999999999999996 0H0.62V0.585H0.44999999999999996ZM0 0.415H0.62V0.585H0ZM0 0.415H0.17V1H0ZM0 0.83H0.62V1H0ZM0.74 0H1.3599999999999999V0.17H0.74ZM0.74 0H0.91V0.585H0.74ZM1.19 0H1.3599999999999999V0.585H1.19ZM0.74 0.415H1.3599999999999999V0.585H0.74ZM1.19 0.415H1.3599999999999999V1H1.19ZM0.74 0.83H1.3599999999999999V1H0.74ZM1.48 0H2.1V0.17H1.48ZM1.9300000000000002 0H2.1V0.585H1.9300000000000002ZM1.48 0.415H2.1V0.585H1.48ZM1.9300000000000002 0.415H2.1V1H1.9300000000000002ZM1.48 0.83H2.1V1H1.48Z"
+    },
+    "layout": {
+      "height": 0.09525,
+      "placement": "start",
+      "inset": 0.06,
+      "skip": [],
+      "centre": 0.5
+    }
+  },
+  "shotSpeedScale": 0.7
 }
