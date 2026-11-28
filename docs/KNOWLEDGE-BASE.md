@@ -88,7 +88,7 @@ Test and probe scripts live in `tools/` (`test-*.js`, `probe-*.js`, `check-*.js`
 - Content scripts on `https://rebuilt.frsim.com/*`: **`guard.js`** (MAIN world, `document_start`) and **`bridge.js`** (isolated world). Popup `popup.html/js` is the mod menu. Permissions: `declarativeNetRequest` (kept for the on/off ruleset; `rules.json` is empty now), `storage`, `scripting`; host permission for the site. `web_accessible_resources`: `files/*`, `fonts/*`.
 - **`guard.js` is a concatenation**, in this order: `var __nixBundled = <rules>`, ext-autopatch, ext-hook, `var __nixWorkerSrc = <shim + autopatch + hook>`, nix-guard, ext-models, ext-bots, [third-party AI, ext-bots-ai], ext-bots-ui.
 - Dev builds default to version `0.7.0` (`EXT_VERSION` overrides); a release passes `--release X.Y.Z`.
-- `localStorage` keys on the site: `nixModsOff` ("1" = mods off), `nixBots` (bots config). `chrome.storage.local`: `nixSettings` (badge, phoenix, bruiser, spike (default **false**), mods), `nixPatches` (published rules), `nixUpdate`, `nixChecked`.
+- `localStorage` keys on the site: `nixModsOff` ("1" = mods off), `nixBots` (bots config). `chrome.storage.local`: `nixSettings` (badge, phoenix, bruiser, spike (default **true**; a one-time migration (`v: 2`) turns a saved beta-era `spike: false` back on), mods, v), `nixPatches` (published rules), `nixUpdate`, `nixChecked`.
 
 ### 3.2 Safety guard (keep it)
 - **Never submit scores with a mod robot or bots.** `window.__nixActive` becomes true when the setup screen shows a mod robot (text scan `Robot 10989|484|293`), when a custom robot's builder runs, or when bots are configured. While active, `fetch`/XHR with a non-GET method (except `/account/prefs`), `sendBeacon`, `WebSocket` and `WebTransport` are blocked.
@@ -253,7 +253,7 @@ A custom robot = a spec object built in `mod-build.js` by copying a base robot a
 ## 8. Working agreements with the project owner
 - Don't ask questions you can answer from code or sensible defaults; decide and say what you chose.
 - Push and release only when asked; never submit scores to the leaderboard; keep the result guard on for mod robots and bots.
-- Commit messages end with the attribution line given for the session; releases note SPIKE (293) is off by default (beta).
+- Commit messages end with the attribution line given for the session; releases note SPIKE (293) is on by default (it can be turned off in the mod menu).
 - Keep the third-party AI out of git; releases may bundle it (permission recorded in the README).
 - Testing is slow in this environment; the owner often tests in their own browser and reports (their reports have been right every time: trust them over a clean automated run).
 

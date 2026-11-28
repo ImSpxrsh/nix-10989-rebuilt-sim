@@ -3,7 +3,8 @@
   var KEY = 'nixSettings', DEF = { badge: true, phoenix: true, bruiser: true, spike: true, mods: true }, $ = function (id) { return document.getElementById(id); };
   var SITE = /^https:\/\/rebuilt\.frsim\.com\//, chrome_ = typeof chrome !== 'undefined' && chrome.storage ? chrome : null;
   function tab() { return new Promise(function (res) { chrome.tabs.query({ active: true, currentWindow: true }, function (t) { res(t && t[0]); }); }); }
-  function load() { return new Promise(function (res) { chrome.storage.local.get([KEY, 'nixUpdate'], function (r) { res({ s: Object.assign({}, DEF, r && r[KEY]), up: r && r.nixUpdate }); }); }); }
+  function load() { return new Promise(function (res) { chrome.storage.local.get([KEY, 'nixUpdate'], function (r) { var v = r && r[KEY]; if (v && !(v.v >= 2)) { if (v.spike === false) v.spike = true; v.v = 2; save(v); }   // same one-time migration as bridge.js
+    res({ s: Object.assign({}, DEF, v, { v: 2 }), up: r && r.nixUpdate }); }); }); }
   function save(s) { var o = {}; o[KEY] = s; chrome.storage.local.set(o); }
   var changed = function () { $('hint').classList.add('show'); };
   var dim = function () { ['phoenix', 'bruiser', 'spike'].forEach(function (k) { $(k).closest('.robot').classList.toggle('off', !$(k).checked || !$('master').checked); }); };

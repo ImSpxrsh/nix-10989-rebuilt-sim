@@ -9,10 +9,10 @@ const WANT = process.argv[2] || 'BLAST', NUM = process.argv[3] || '10989';
     await s.goHome(); await s.toMatch({ stopAt: 'setup', timeoutMs: 60000 }); await sleep(1200);
     await s.ev(`(function(){ var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /^change$/i.test(x.innerText.trim());})[0]; b.click(); })()`); await sleep(6000);
     // find the NIX card (the smallest element mentioning 10989 and NIX), scroll it into view and press it with a real mouse click
-    const pos = await s.ev(`(function(){ var all=[].slice.call(document.querySelectorAll('button,[role=button],a,div')).filter(function(e){ var t=e.innerText||''; return /${WANT}/.test(t) && /${NUM}/.test(t) && t.length < 140; }); if(!all.length) return null; all.sort(function(a,b){return (a.innerText||'').length-(b.innerText||'').length;}); var e=all[0]; e.scrollIntoView({block:'center'}); var r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2,t:(e.innerText||'').replace(/\s+/g,' ')}; })()`);
-    await sleep(500); const pos2 = pos && await s.ev(`(function(){ var all=[].slice.call(document.querySelectorAll('button,[role=button],a,div')).filter(function(e){ var t=e.innerText||''; return /${WANT}/.test(t) && /${NUM}/.test(t) && t.length < 140; }); all.sort(function(a,b){return (a.innerText||'').length-(b.innerText||'').length;}); var r=all[0].getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`);
+    const pos = await s.ev(`(function(){ var all=[].slice.call(document.querySelectorAll('button,[role=button],a,div')).filter(function(e){ var t=e.innerText||''; return t.indexOf(${JSON.stringify(WANT)}) >= 0 && t.indexOf(${JSON.stringify(NUM)}) >= 0 && t.length < 140; }); if(!all.length) return null; all.sort(function(a,b){return (a.innerText||'').length-(b.innerText||'').length;}); var e=all[0]; e.scrollIntoView({block:'center'}); var r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2,t:(e.innerText||'').replace(/\s+/g,' ')}; })()`);
+    await sleep(500); const pos2 = pos && await s.ev(`(function(){ var all=[].slice.call(document.querySelectorAll('button,[role=button],a,div')).filter(function(e){ var t=e.innerText||''; return t.indexOf(${JSON.stringify(WANT)}) >= 0 && t.indexOf(${JSON.stringify(NUM)}) >= 0 && t.length < 140; }); all.sort(function(a,b){return (a.innerText||'').length-(b.innerText||'').length;}); var r=all[0].getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`);
     const picked = pos2 ? (await s.realClick(pos2.x, pos2.y), 'real click at ' + Math.round(pos2.x) + ',' + Math.round(pos2.y) + ' on "' + pos.t + '"') : 'no card';
-    console.log('pick:', picked); await sleep(800);
+    console.log('pick:', picked); if (!pos2) throw new Error('FAIL: no robot card for ' + WANT + ' ' + NUM); await sleep(800);
     console.log('spec panel:', (await s.ev('document.body.innerText')).replace(/\s+/g,' ').replace(/^.*?Spec /,'Spec ').slice(0,330));
     const drive = await s.ev(`(function(){ var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /^drive /i.test((x.innerText||'').trim());})[0]; if(!b) return null; var r=b.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2,t:b.innerText}; })()`);
     console.log('drive button:', drive && drive.t); if (drive) await s.realClick(drive.x, drive.y); await sleep(1200);
@@ -39,7 +39,8 @@ const WANT = process.argv[2] || 'BLAST', NUM = process.argv[3] || '10989';
     await s.up('space');
     const inside = local(st), dT = p => Math.hypot(p[0] - T[0], p[2] - T[1]), dR = p => Math.hypot(p[0] - RC[0], p[2] - RC[1]);
     console.log('FEED loaded', loaded, 'left', st.hopper, 'after', (t / 2).toFixed(1) + 's', 'score', st.score.blue.total);
+    if (st.hopper > 0) { console.error('FAIL: ' + st.hopper + ' ball(s) never left the hopper'); process.exitCode = 1; } else console.log('PASS');
     console.log('STUCK (x,y,z | from rotor, from turret column):', JSON.stringify(inside.map(p => [...p.map(v => +v.toFixed(2)), +dR(p).toFixed(2), +dT(p).toFixed(2)])));
   } finally { s.close(); }
-  process.exit(0);
+  process.exit(process.exitCode || 0);
 })().catch(e => { console.error(e); process.exit(1); });
