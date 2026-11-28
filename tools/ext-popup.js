@@ -1,11 +1,13 @@
 (function () {
   // SPIKE (293) is on by default (turn it off in the mod menu)
   var KEY = 'nixSettings', DEF = { badge: true, phoenix: true, bruiser: true, spike: true, mods: true }, $ = function (id) { return document.getElementById(id); };
+  var GKEY = 'nixGfx', GPRESETS = window.__nixGfxPresets || {};   // tools/gfx-presets.js
   var SITE = /^https:\/\/rebuilt\.frsim\.com\//, chrome_ = typeof chrome !== 'undefined' && chrome.storage ? chrome : null;
   function tab() { return new Promise(function (res) { chrome.tabs.query({ active: true, currentWindow: true }, function (t) { res(t && t[0]); }); }); }
-  function load() { return new Promise(function (res) { chrome.storage.local.get([KEY, 'nixUpdate'], function (r) { var v = r && r[KEY]; if (v && !(v.v >= 2)) { if (v.spike === false) v.spike = true; v.v = 2; save(v); }   // same one-time migration as bridge.js
-    res({ s: Object.assign({}, DEF, v, { v: 2 }), up: r && r.nixUpdate }); }); }); }
+  function load() { return new Promise(function (res) { chrome.storage.local.get([KEY, 'nixUpdate', GKEY], function (r) { var v = r && r[KEY]; if (v && !(v.v >= 2)) { if (v.spike === false) v.spike = true; v.v = 2; save(v); }   // same one-time migration as bridge.js
+    res({ s: Object.assign({}, DEF, v, { v: 2 }), up: r && r.nixUpdate, g: r && r[GKEY] }); }); }); }
   function save(s) { var o = {}; o[KEY] = s; chrome.storage.local.set(o); }
+  function saveGfx(g) { var o = {}; o[GKEY] = g; chrome.storage.local.set(o); }
   var changed = function () { $('hint').classList.add('show'); };
   var dim = function () { ['phoenix', 'bruiser', 'spike'].forEach(function (k) { $(k).closest('.robot').classList.toggle('off', !$(k).checked || !$('master').checked); }); };
   var cmp = function (a, b) { a = String(a).replace(/^v/, '').split('.').map(Number); b = String(b).replace(/^v/, '').split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); } return 0; };
@@ -28,6 +30,14 @@
     var L = await load(), s = L.s;
     if (L.up && L.up.tag && cmp(L.up.tag, ver) > 0) { var u = $('update'); u.textContent = L.up.tag + ' →'; u.href = L.up.url; u.style.display = 'inline-flex'; }
     ['badge', 'phoenix', 'bruiser', 'spike'].forEach(function (k) { $(k).checked = s[k] !== false; $(k).onchange = function () { s[k] = $(k).checked; save(s); changed(); dim(); }; });
+    // graphics overhaul: on/off plus a named look (the values the page-side tools/ext-gfx.js reads)
+    var g = Object.assign({ on: false, preset: 'golden' }, L.g || {});
+    $('gfx').checked = !!g.on; $('gfxpreset').value = g.preset || 'golden';
+    $('gfx').onchange = function () {
+      g = $('gfx').checked ? Object.assign({ on: true }, GPRESETS[$('gfxpreset').value]) : Object.assign({}, g, { on: false });
+      saveGfx(g); changed();
+    };
+    $('gfxpreset').onchange = function () { g = Object.assign({}, GPRESETS[$('gfxpreset').value]); saveGfx(g); $('gfx').checked = true; changed(); };
     var en = await chrome.declarativeNetRequest.getEnabledRulesets(); $('master').checked = s.mods !== false && en.indexOf('nix') >= 0;
     $('master').onchange = async function () { s.mods = $('master').checked; save(s); await chrome.declarativeNetRequest.updateEnabledRulesets(s.mods ? { enableRulesetIds: ['nix'] } : { disableRulesetIds: ['nix'] }); changed(); dim(); };
     dim();

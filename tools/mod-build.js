@@ -115,3 +115,56 @@ console.log('wrote', path.join(OUT, ROSTER), (s.length / 1e6).toFixed(2), 'MB');
     ['!0===t.troll,t.engine??null])', '!0===t.troll,t.engine??null,t.nixBots??null])', 'bots: part of the prepared-match key'],
     ['shoved:[],near:[],halves:new Map};', 'shoved:[],near:[],halves:new Map};globalThis.__nixGame=e;', 'bots: expose the game store']]);
 }
+
+// ---- graphics overhaul (docs/GRAPHICS-PLAN.md, phase 0/1) ----
+// The game keeps the leftovers of a compiled-out cinematic renderer (warm low sun, shadow camera fitted to the field,
+// a stripped sky material). These edits switch that path on behind globalThis.__nixGfx (tools/ext-gfx.js) and give the
+// stripped sky material a gradient + sun shader. Everything is read through __nixGfx with the game's values as fallbacks,
+// so with Graphics off the scene is exactly the vanilla one. Render-only: no physics, no worker.
+{
+  const gf = chunkWith('cinematic:!1,dark:', 'match scene');
+  let t = fs.readFileSync(path.join(SRCDIR, gf), 'utf8');
+  const rep = (find, to, what) => { const n = t.split(find).length - 1; if (n !== 1) throw new Error(`graphics patch "${what}": expected 1 match, found ${n}`); t = t.replace(find, () => to); console.log('patched:', what); };
+  const G = '(globalThis.__nixGfx||{})';
+  const SKY_FRAG = ['uniform vec3 top;uniform vec3 horizon;uniform vec3 sunColor;uniform vec3 sunDir;uniform float glow;varying vec3 vDir;',
+    'void main(){',
+    '  vec3 d=normalize(vDir);',
+    '  float k=smoothstep(0.0,0.45,max(d.y,0.0));',
+    '  vec3 c=mix(horizon,top,k);',
+    '  float s=max(dot(d,normalize(sunDir)),0.0);',
+    '  c+=sunColor*(pow(s,1200.0)*3.0+pow(s,16.0)*glow*0.6);',
+    '  c=mix(c,horizon*1.06,pow(1.0-abs(d.y),7.0)*0.45);',
+    '  gl_FragColor=vec4(c,1.0);',
+    '  #include <colorspace_fragment>',
+    '}'].join('\\n');
+  // 1. the cinematic switch itself (was hard-coded false)
+  rep('cinematic:!1,dark:', `cinematic:!!${G}.on,dark:`, 'cinematic switch');
+  // 2. visible sun and shadow-light directions follow the settings (they were the 4 and 15 degree constants)
+  rep('i=(0,u.useMemo)(()=>(0,n1.S)(o,n1.D),[o]),l=(0,u.useMemo)(()=>(0,n1.S)(o,n1.H),[o])',
+    `i=(0,u.useMemo)(()=>{let g=${G};return(0,n1.S)(g.on&&g.azimuth!=null?g.azimuth:o,g.on?(g.sunElevRad==null?(g.sunElevDeg==null?n1.D:g.sunElevDeg*Math.PI/180):g.sunElevRad):n1.D)},[o,${G}.rev]),l=(0,u.useMemo)(()=>{let g=${G};return(0,n1.S)(g.on&&g.azimuth!=null?g.azimuth:o,g.on?(g.shadowElevRad==null?(g.shadowElevDeg==null?n1.H:g.shadowElevDeg*Math.PI/180):g.shadowElevRad):n1.H)},[o,${G}.rev])`,
+    'sun directions');
+  // 3. shadow light: use the game's own cinematic branch, which fits the shadow camera to the field
+  rep('if(e)if(1){let t;', `if(e)if(!${G}.on){let t;`, 'shadow camera fitted to the field');
+  // 4. tone mapping and exposure
+  rep('t.toneMapping=y.x8,t.toneMappingExposure=1', `let g=${G};t.toneMapping=g.on&&g.toneMapping!=null?g.toneMapping:y.x8,t.toneMappingExposure=g.on&&g.exposure!=null?g.exposure:1`, 'tone mapping and exposure');
+  // 5. the stripped sky material (an empty ShaderMaterial) becomes a gradient + sun disc; its uniforms update every frame
+  rep('let i=(0,u.useMemo)(()=>new y.Zg,[])',
+    `let i=(0,u.useMemo)(()=>{let g=${G};return new y.Zg({side:y.tw,depthWrite:!1,fog:!1,uniforms:{top:{value:new y.Es(g.skyTop||"#2f5d99")},horizon:{value:new y.Es(g.skyHorizon||"#ffc48a")},sunColor:{value:new y.Es(g.sunColor||"#ffb066")},sunDir:{value:new y.cE(1,.07,0)},glow:{value:g.skyGlow==null?.8:g.skyGlow}},vertexShader:"varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",fragmentShader:${JSON.stringify(SKY_FRAG)}})},[])`,
+    'sky shader');
+  rep('(0,l.f)(t=>{e&&(n0.sunDir.value.copy(n),n0.time.value=t.clock.elapsedTime)})',
+    `(0,l.f)(t=>{e&&(n0.sunDir.value.copy(n),n0.time.value=t.clock.elapsedTime);let g=${G};if(i&&i.uniforms&&g.on){i.uniforms.sunDir.value.copy(n);i.uniforms.top.value.set(g.skyTop||"#2f5d99");i.uniforms.horizon.value.set(g.skyHorizon||"#ffc48a");i.uniforms.sunColor.value.set(g.sunColor||"#ffb066");i.uniforms.glow.value=g.skyGlow==null?.8:g.skyGlow}})`,
+    'sky uniforms');
+  // 6. lights, fog and background follow the settings (vanilla values when a setting is absent; dark mode still wins)
+  rep('(0,a.jsx)("hemisphereLight",{color:re,groundColor:rt,intensity:r?.008:.75})',
+    `(0,a.jsx)("hemisphereLight",{color:(${G}.on&&${G}.hemiSky)||re,groundColor:(${G}.on&&${G}.hemiGround)||rt,intensity:r?.008:(${G}.on?(${G}.hemiInt??.75):.75)})`, 'hemisphere light');
+  rep('(0,a.jsx)("ambientLight",{intensity:.45*!r})', `(0,a.jsx)("ambientLight",{intensity:(${G}.on?(${G}.ambient??.45):.45)*!r})`, 'ambient light');
+  rep('color:n7,intensity:r?.02:2.1', `color:(${G}.on&&${G}.sunColor)||n7,intensity:r?.02:(${G}.on?(${G}.sunIntensity??2.1):2.1)`, 'sun light');
+  rep('(0,a.jsx)("fog",{attach:"fog",args:[r?ra:n8,26,85]})',
+    `(0,a.jsx)("fog",{attach:"fog",args:[r?ra:((${G}.on&&${G}.fogColor)||n8),${G}.on?(${G}.fogNear??26):26,${G}.on?(${G}.fogFar??85):85]})`, 'fog');
+  rep('(0,a.jsx)("color",{attach:"background",args:[r?ra:n6]})', `(0,a.jsx)("color",{attach:"background",args:[r?ra:((${G}.on&&${G}.skyTop)||n6)]})`, 'background');
+  // 7. ground material and environment intensity
+  rep('color:n1.i,roughness:n1.b,metalness:0,envMap:r,envMapIntensity:n1.L',
+    `color:(${G}.on&&${G}.groundColor)||n1.i,roughness:${G}.on?(${G}.groundRough??n1.b):n1.b,metalness:0,envMap:r,envMapIntensity:${G}.on?(${G}.envIntensity??n1.L):n1.L`, 'ground material');
+  rep('.3*!r', `(${G}.on?(${G}.envIntensity??.55):.3)*!r`, 'environment intensity');
+  fs.writeFileSync(path.join(OUT, gf), t);
+}

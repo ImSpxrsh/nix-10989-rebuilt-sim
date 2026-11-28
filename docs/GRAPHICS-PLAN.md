@@ -6,6 +6,31 @@ Labels: **read** = seen in the game's code; **assumed** = not verified yet.
 
 ---
 
+## 0. Status (2026-11-28): phase 0 done, first half of phase 1 in
+
+The cinematic path is switched on by the mod and looks like the reveal videos' lighting (low warm sun, shadows across the
+whole field, a real sky gradient). It ships behind a **Graphics** switch in the mod menu with two looks, Golden hour and
+Daylight; with it off the scene renders the vanilla values (gated in every patch, so nothing leaks).
+
+- New: `tools/ext-gfx.js` (settings object `globalThis.__nixGfx`, read from `localStorage.nixGfx` / `<html data-nix-gfx>`),
+  `tools/gfx-presets.js` (one source for the presets), `tools/gfx-shot.js` (before/after shots + frame times).
+- Patches (in `mod-build.js`, verified in `08a891ncfq0rr.js`): the `cinematic` prop, the sun/shadow-light directions,
+  the shadow camera fitted to the field (the game's own cinematic branch), tone mapping/exposure, the empty sky
+  `ShaderMaterial` replaced by a gradient + sun-disc shader with per-frame uniforms, hemisphere/ambient/sun colours and
+  intensities, fog, background, ground material and environment intensity. Nine edits, all shape-matched.
+- Menu: Graphics on/off + look selector, saved under `chrome.storage.local.nixGfx`; the bridge mirrors it to the page.
+  Changes apply on the next page reload.
+- Measured (Edge 1280x760, RTX 4060 laptop, headless extension run): the match runs at the 60 fps cap with the golden
+  preset; no console errors; the setup preview is untouched (it uses a separate studio renderer, so it is a good
+  regression shot). Shots in `results/gfx/{off,golden,daylight}/`.
+- Not done yet: live sliders, sky-derived environment reflections, bloom/grade, contact shadows, photo mode. The next
+  step is phase 2 (sky-derived PMREM environment) and then sliders in the menu (phase 1/6).
+
+Usage: mod menu -> Graphics -> Golden hour -> Reload page. Automated:
+`node tools/gfx-shot.js --preset golden` (or `off`, `daylight`) writes `results/gfx/<preset>/`.
+
+---
+
 ## 1. What the game does today (read)
 
 **Renderer.** three.js through react-three-fiber. The match canvas (chunk `08a891...`, the match component) is created with `shadows:"percentage"` (PCF), `gl:{antialias:true, powerPreference:"high-performance"}`, camera fov 60 / near 0.05 / far 120, `dpr` from the quality tier. Tone mapping is set in the scene component: `toneMapping = 7` (**Neutral**, Khronos PBR Neutral), exposure 1. The bundled three.js is recent: it has the built-in post-processing hook (`renderer.setEffects`, `hasRenderPass`), so no external post-processing library is needed.
@@ -53,7 +78,7 @@ Everything is a patch or an addition on the page side, built on the extension we
 
 Each phase ships on its own, behind a preset, with a before/after screenshot set. Sizes are rough working days.
 
-### Phase 0: spike (0.5 to 1 day)
+### Phase 0: spike (done, 2026-11-28; see section 0)
 Prove the cinematic path can be switched on.
 1. Patch `cinematic:!1` to follow a flag; patch the light effect to take the sun branch; give the sky stub a quick gradient-plus-sun-disc shader; set the warm sun colour and hemisphere colours from the constants module.
 2. Screenshot the setup preview and the first seconds of a match from fixed cameras; measure frame time over 10 s.

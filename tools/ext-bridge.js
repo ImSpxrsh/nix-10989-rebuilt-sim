@@ -14,6 +14,23 @@
   setInterval(function () { apply(); }, 1000);   // re-apply the current settings (the site can drop the attribute); never pass the timer's arguments
 })();
 
+// ---- graphics settings (data-nix-gfx, read by tools/ext-gfx.js in the page) ----
+(function () {
+  var KEY = 'nixGfx';
+  function put(g) {
+    if (!g) return;
+    try {
+      var h = document.documentElement, v = JSON.stringify(g);
+      if (h.getAttribute('data-nix-gfx') !== v) h.setAttribute('data-nix-gfx', v);
+      localStorage.setItem('nixGfx', v);
+    } catch (e) { }
+  }
+  try {
+    chrome.storage.local.get(KEY, function (r) { put(r && r[KEY]); });
+    chrome.storage.onChanged.addListener(function (c, area) { if (area === 'local' && c[KEY]) put(c[KEY].newValue); });
+  } catch (e) { }
+})();
+
 // ---- published patch rules and release check (GitHub, at most every 30 minutes) ----
 // The rules (dist/patches.json in the repo) are used on the next page load when they were built for this extension version;
 // a newer release (new robots, a game rewrite) is shown on the status pill as "update available".
