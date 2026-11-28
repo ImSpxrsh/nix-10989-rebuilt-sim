@@ -111,5 +111,6 @@ fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
   declarative_net_request: { rule_resources: [{ id: 'nix', enabled: true, path: 'rules.json' }] },
   web_accessible_resources: [{ resources: ['files/*', 'fonts/*'], matches: ['https://rebuilt.frsim.com/*'] }]
 }, null, 1));
-fs.writeFileSync(path.join(OUT, 'README.txt'), `Built for game build ${build}.\nLoad unpacked in chrome://extensions. Do not submit scores with the modded robot.\nContains only edits to the game's files (no copy of them); the files are downloaded from the site and patched in the browser.\n`);
+fs.writeFileSync(path.join(OUT, 'README.txt'), `Built for game build ${build}.\nLoad unpacked in chrome://extensions. Do not submit scores with the modded robot.\nBots in singleplayer are driven by the FRSim learning bot by tdizzy56 (https://github.com/tdizzy56/FRSIM-ai-by-claude), included with the author's permission.
+Contains only edits to the game's files (no copy of them); the files are downloaded from the site and patched in the browser.\n`);
 console.log('extension in', OUT, '|', rules.length, 'rules | patch rules', (total / 1024).toFixed(0), 'KB | build', build.slice(0, 8));
