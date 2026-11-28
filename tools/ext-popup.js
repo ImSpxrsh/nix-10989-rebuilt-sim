@@ -1,6 +1,6 @@
 (function () {
-  // SPIKE (293) is in beta: off until the user turns it on
-  var KEY = 'nixSettings', DEF = { badge: true, phoenix: true, bruiser: true, spike: false, mods: true }, $ = function (id) { return document.getElementById(id); };
+  // SPIKE (293) is on by default (turn it off in the mod menu)
+  var KEY = 'nixSettings', DEF = { badge: true, phoenix: true, bruiser: true, spike: true, mods: true }, $ = function (id) { return document.getElementById(id); };
   var SITE = /^https:\/\/rebuilt\.frsim\.com\//, chrome_ = typeof chrome !== 'undefined' && chrome.storage ? chrome : null;
   function tab() { return new Promise(function (res) { chrome.tabs.query({ active: true, currentWindow: true }, function (t) { res(t && t[0]); }); }); }
   function load() { return new Promise(function (res) { chrome.storage.local.get([KEY, 'nixUpdate'], function (r) { res({ s: Object.assign({}, DEF, r && r[KEY]), up: r && r.nixUpdate }); }); }); }

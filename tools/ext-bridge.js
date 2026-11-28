@@ -1,7 +1,7 @@
 // Runs in the extension's isolated world: copies the mod menu's settings into an attribute on <html> so the page-side guard (MAIN world) can read them.
 // The site re-renders its root element and can drop foreign attributes, so the attribute is put back every second.
 (function () {
-  var KEY = 'nixSettings', DEF = { badge: true, phoenix: true, bruiser: true, spike: false }   // SPIKE (293) is in beta: off until turned on in the mod menu, cur = DEF;
+  var KEY = 'nixSettings', DEF = { badge: true, phoenix: true, bruiser: true, spike: true }, cur = DEF;   // SPIKE (293) is on by default (turn it off in the mod menu)
   function apply(s) { if (s) cur = Object.assign({}, DEF, s); try { var h = document.documentElement, v = JSON.stringify(cur); if (h.getAttribute('data-nix-settings') !== v) h.setAttribute('data-nix-settings', v); h.setAttribute('data-nix-ext-id', chrome.runtime.id); } catch (e) { } try { localStorage.setItem('nixModsOff', cur.mods === false ? '1' : '0'); } catch (e) { } }   // read by the guard before the game's code loads (applies after a reload)
   apply(DEF);
   try {

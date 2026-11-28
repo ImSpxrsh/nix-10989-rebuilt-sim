@@ -29,7 +29,7 @@ const PAGE_API = `(function(){
     var R = new RegExp(re, 'i'), best = null, bs = 1e9;
     var all = document.querySelectorAll('button, a, [role=button], [role=menuitem], [role=link], li, div, span');
     for (var i = 0; i < all.length && i < 6000; i++) {
-      var e = all[i]); if (!vis(e)) continue; var t = text(e); if (!t || t.length > 30 || !R.test(t)) continue;
+      var e = all[i]; if (!vis(e)) continue; var t = text(e); if (!t || t.length > 30 || !R.test(t)) continue;
       var rank = (/^(BUTTON|A)$/.test(e.tagName) || e.getAttribute('role') ? 0 : 1000) + t.length; if (rank < bs) { bs = rank; best = e; }
     }
     return best;
