@@ -92,3 +92,22 @@ function nixRange(t) {
 { const SL = /function b\(e\)\{return (\w)\(\)\[String\(e\)\]\?\?h\}/, ibs = FILES.filter(f => SL.test(fs.readFileSync(path.join(SRCDIR, f), 'utf8'))); if (ibs.length !== 1) throw new Error('shooting limit chunk: expected 1, found ' + ibs.length); const ib = ibs[0];  const GN = SL.exec(fs.readFileSync(path.join(SRCDIR, ib), 'utf8'))[1]; let t = fs.readFileSync(path.join(SRCDIR, ib), 'utf8'); const find = 'function b(e){return ' + GN + '()[String(e)]??h}', n = t.split(find).length - 1; if (n !== 1) throw new Error('shoot-limit patch: expected 1 match, found ' + n);
   t = t.replace(find, () => 'function b(e){return ' + GN + '()[String(e)]??(e===10989?{speed:' + spec.shootLimit.speed + ',turn:' + spec.shootLimit.turn + '}:h)}'); t = nixRange(t); fs.writeFileSync(path.join(OUT, ib), t); console.log('patched: shooting limit for 10989 (' + ib + ')'); }
 console.log('wrote', path.join(OUT, ROSTER), (s.length / 1e6).toFixed(2), 'MB');
+
+// ---- bots in singleplayer ----
+// The match config for a solo match has one robot. The page (tools/ext-bots.js) adds `nixBots` [{team, alliance, start}] to the worker's prepare/create
+// messages and `nixBotIn` {robotId: input} to its input messages; these patches add those robots to the match and feed their inputs to the engine.
+{
+  const WK = chunkWith('function tz(t,e){return"wasm"===t.engine?(0,F.i)(t,e):(0,r.a)(t,e)}', 'physics worker'), EN = chunkWith('...t.practice?{practice:t.practice}:{}}],seed:t.seed,auto:t.auto,event:t.event,solo:!0,hpThrows:t.hp', 'match engine'), ST = chunkWith('!0===t.troll,t.engine??null])', 'game store');
+  const fix = (name, list) => { let t = fs.readFileSync(path.join(SRCDIR, name), 'utf8'); for (const [find, repl, what] of list) { const n = t.split(find).length - 1; if (n !== 1) throw new Error(`bots patch "${what}": expected 1 match, found ${n}`); t = t.replace(find, () => repl); console.log('patched:', what); } fs.writeFileSync(path.join(OUT, name), t); };
+  const BOT = '...(t.nixBots||[]).map((b,k)=>({id:k+1,team:b.team,alliance:b.alliance,start:b.start,preload:8,local:!1}))';
+  fix(WK, [
+    ['function tz(t,e){return"wasm"===t.engine?(0,F.i)(t,e):(0,r.a)(t,e)}', 'function tz(t,e){if(t.nixBots&&t.nixBots.length){let b=[];for(let x of t.nixBots)try{b.push({...x,team:(0,s.teamByNumber)(x.team)})}catch(z){}t={...t,nixBots:b}}return"wasm"===t.engine?(0,F.i)(t,e):(0,r.a)(t,e)}', 'bots: resolve bot teams in the worker'],
+    ['case"input":ta=h.input,', 'case"input":ta=h.input,globalThis.__nixBotIn=h.nixBotIn||null,', 'bots: take the bots\' inputs from the page'],
+    ['else i.log&&tn.set(i.robot,i.log.step(n)),h.step(tn),tx(i,h)', 'else i.log&&tn.set(i.robot,i.log.step(n)),(()=>{let b=globalThis.__nixBotIn;if(b)for(let k in b)tn.set(+k,b[k])})(),h.step(tn),tx(i,h)', 'bots: feed their inputs to each step']]);
+  fix(EN, [
+    ['...t.practice?{practice:t.practice}:{}}],seed:t.seed,auto:t.auto,event:t.event,solo:!0,hpThrows:t.hp', '...t.practice?{practice:t.practice}:{}},' + BOT + '],seed:t.seed,auto:t.auto,event:t.event,solo:!0,hpThrows:t.hp', 'bots: add them to the wasm match'],
+    ['...t.troll&&!t.freeplay&&!t.builderAuto&&e.troll?{troll:e.troll}:{}}],seed:t.seed', '...t.troll&&!t.freeplay&&!t.builderAuto&&e.troll?{troll:e.troll}:{}},' + BOT + '],seed:t.seed', 'bots: add them to the TS match']]);
+  fix(ST, [
+    ['!0===t.troll,t.engine??null])', '!0===t.troll,t.engine??null,t.nixBots??null])', 'bots: part of the prepared-match key'],
+    ['shoved:[],near:[],halves:new Map};', 'shoved:[],near:[],halves:new Map};globalThis.__nixGame=e;', 'bots: expose the game store']]);
+}

@@ -16,7 +16,7 @@
         var abs = new URL(u, location.href).toString(), R = window.__nixPickRules ? window.__nixPickRules() : null;
         if (R || window.__nixRulesOff) {
           var code = 'self.__nixRules=' + JSON.stringify(R || null) + ';self.__nixRulesSrc=' + JSON.stringify(window.__nixRulesSrc || 'bundled') + ';self.__nixRulesOff=' + (window.__nixRulesOff ? 1 : 0) + ';\n' + __nixWorkerSrc + '\n' + boot(abs);
-          var w = new OW(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), opts); w.addEventListener('error', function (e) { try { window.__nixMods.errors.push('physics worker: ' + (e.message || 'failed to start') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); } catch (x) { } }); return w;
+          var w = new OW(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), opts); try { if (window.__nixBotsHook) window.__nixBotsHook(w); } catch (x) { } w.addEventListener('error', function (e) { try { window.__nixMods.errors.push('physics worker: ' + (e.message || 'failed to start') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); } catch (x) { } }); return w;
         }
       }
     } catch (e) { try { (window.__nixMods.errors || []).push('worker patch: ' + String(e && e.message || e)); } catch (x) { } }

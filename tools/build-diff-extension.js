@@ -10,7 +10,7 @@
 //  3. The edits are bundled into guard.js. In the page, guard.js hooks the game's module loader (globalThis.TURBOPACK) and
 //     patches each module as it registers. Rules published in dist/patches.json (RELEASE=1) replace the bundled ones
 //     when they were built for the same extension version. Anything not found leaves the game unmodified.
-//  Env: NO293=1 leaves SPIKE (293) out, EXT_VERSION sets the version, RELEASE=1 also writes dist/patches.json.
+//  Env: NO_BOT_AI=1 leaves the bots' AI out (the bots panel then drives nothing), NO293=1 leaves SPIKE (293) out, EXT_VERSION sets the version, RELEASE=1 also writes dist/patches.json.
 const fs = require('fs'), path = require('path'), vm = require('vm'), AP = require('./ext-autopatch');
 const root = path.join(__dirname, '..');
 const SRC = path.join(root, process.env.SRC_DIR || 'site-js-live'), PATCHED = path.join(root, 'mods', 'patched');
@@ -63,7 +63,7 @@ const rules = []; let id = 1, total = 0;
 const rule = (regex, file, types) => rules.push({ id: id++, priority: 1, action: { type: 'redirect', redirect: { extensionPath: '/files/' + file } }, condition: { regexFilter: regex, resourceTypes: types, requestDomains: ['rebuilt.frsim.com'] } });
 // load a chunk the way the browser does and return its module functions' sources
 const factories = text => { const box = { TURBOPACK: [] }; box.globalThis = box; vm.runInNewContext(text, box); const out = []; for (const c of box.TURBOPACK) for (const x of c) if (typeof x === 'function') out.push(x.toString()); return out; };
-const VERSION = process.env.EXT_VERSION || '0.5.0', sets = [];
+const VERSION = process.env.EXT_VERSION || '0.7.0', sets = [];
 for (const f of fs.readdirSync(PATCHED)) {
   const a = fs.readFileSync(path.join(SRC, f), 'utf8'), b = fs.readFileSync(path.join(PATCHED, f), 'utf8');
   const edits = contexted(a, diff(a, b));
@@ -96,7 +96,7 @@ const patches = { format: 1, shell: SHELL, rev: Date.now(), ext: VERSION, build,
 fs.writeFileSync(path.join(OUT, 'patches.json'), JSON.stringify(patches));
 if (process.env.RELEASE) { fs.mkdirSync(path.join(root, 'dist'), { recursive: true }); fs.writeFileSync(path.join(root, 'dist', 'patches.json'), JSON.stringify(patches)); console.log('wrote dist/patches.json and dist/models (published rules and models)'); }
 total = JSON.stringify(patches).length;
-{ const eng = fs.readFileSync(path.join(__dirname, 'ext-autopatch.js'), 'utf8'), hook = fs.readFileSync(path.join(__dirname, 'ext-hook.js'), 'utf8'); fs.writeFileSync(path.join(OUT, 'guard.js'), 'var __nixBundled = ' + JSON.stringify(patches) + ';\n' + eng + '\n' + hook + '\nvar __nixWorkerSrc = ' + JSON.stringify(fs.readFileSync(path.join(__dirname, 'ext-worker-shim.js'), 'utf8') + '\n' + eng + '\n' + hook) +';\n' + fs.readFileSync(path.join(__dirname, 'nix-guard.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'ext-models.js'), 'utf8')); }
+{ const eng = fs.readFileSync(path.join(__dirname, 'ext-autopatch.js'), 'utf8'), hook = fs.readFileSync(path.join(__dirname, 'ext-hook.js'), 'utf8'); fs.writeFileSync(path.join(OUT, 'guard.js'), 'var __nixBundled = ' + JSON.stringify(patches) + ';\n' + eng + '\n' + hook + '\nvar __nixWorkerSrc = ' + JSON.stringify(fs.readFileSync(path.join(__dirname, 'ext-worker-shim.js'), 'utf8') + '\n' + eng + '\n' + hook) +';\n' + fs.readFileSync(path.join(__dirname, 'nix-guard.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'ext-models.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'ext-bots.js'), 'utf8') + (!process.env.NO_BOT_AI && fs.existsSync(path.join(root, 'mods', 'bots', 'frsim-ai.js')) ? '\n' + fs.readFileSync(path.join(root, 'mods', 'bots', 'frsim-ai.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'ext-bots-ai.js'), 'utf8') : '') + '\n' + fs.readFileSync(path.join(__dirname, 'ext-bots-ui.js'), 'utf8')); }
 for (const [from, to] of [['ext-bridge.js', 'bridge.js'], ['ext-popup.html', 'popup.html'], ['ext-popup.js', 'popup.js']]) fs.copyFileSync(path.join(__dirname, from), path.join(OUT, to));
 fs.mkdirSync(path.join(OUT, 'fonts'), { recursive: true }); for (const ff of fs.readdirSync(path.join(__dirname, 'fonts'))) fs.copyFileSync(path.join(__dirname, 'fonts', ff), path.join(OUT, 'fonts', ff));   // Inter, Space Grotesk, JetBrains Mono (OFL) for the mod menu
 fs.mkdirSync(path.join(OUT, 'icons'), { recursive: true }); for (const ff of fs.readdirSync(path.join(__dirname, 'brand', 'icons'))) fs.copyFileSync(path.join(__dirname, 'brand', 'icons', ff), path.join(OUT, 'icons', ff));   // the M logo (tools/brand)

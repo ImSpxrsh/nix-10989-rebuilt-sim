@@ -13,6 +13,11 @@
   var off = false; try { off = typeof localStorage !== 'undefined' && localStorage.getItem('nixModsOff') === '1'; } catch (e) { }
   if (G.__nixRulesOff) off = true;
   if (off) { S.rules = 'off (mod menu)'; G.__nixRulesOff = 1; return; }
+  // the physics worker and the page each patch the chunks they load: the worker reports its parts to the page so the status pill sees all of them
+  var bc = null; try { bc = new BroadcastChannel('nix-mods'); } catch (e) { }
+  var inWorker = typeof document === 'undefined';
+  if (bc && !inWorker) bc.onmessage = function (e) { try { Object.keys(e.data.chunks || {}).forEach(function (k) { S.chunks[k] = e.data.chunks[k]; }); } catch (x) { } };
+  var report = function () { try { if (bc && inWorker) bc.postMessage({ chunks: S.chunks }); } catch (e) { } };
   var rules = null;
   var pick = function () {
     if (rules) return rules;
@@ -31,7 +36,7 @@
       if (Object.keys(s.done).length === s.edits.length) return;
       var res = AP.applyAll(out, s.edits, s.done); if (!res) return;
       res.found.forEach(function (k) { s.done[k] = 1; }); s.modes = s.modes.concat(res.modes); out = res.out; any = true;
-      if (Object.keys(s.done).length === s.edits.length) S.chunks[s.label] = 'patched' + (s.modes.indexOf('fuzzy') >= 0 ? ' (by shape)' : '');
+      if (Object.keys(s.done).length === s.edits.length) { S.chunks[s.label] = 'patched' + (s.modes.indexOf('fuzzy') >= 0 ? ' (by shape)' : ''); report(); }
     });
     if (!any) return fn;
     try { return (0, eval)('(' + out + ')\n//# sourceURL=nix-patched-module'); } catch (e) { S.errors.push('a patched module did not compile: ' + String(e && e.message || e)); return fn; }

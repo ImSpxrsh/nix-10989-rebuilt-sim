@@ -75,6 +75,16 @@ Corner turret over a Dye Rotor (spinning-fin hopper floor), sliding-element hood
 
 Open items: the robot name ("SPIKE 293") and mass are placeholders. The intake stow angle (75°) is an estimate. The hood swing is 20°. The bumper outline is 1323's. The extension popup has no hide switch for 293 yet.
 
+## Bots in singleplayer
+
+On the singleplayer setup screen a **BOTS** button (bottom bar, next to RULES) opens a panel where you add AI robots to your alliance (up to 2) and to the opposing alliance (up to 3), picking any team from the roster, including the custom robots. They start beside you and across the field and drive themselves. Bots are off until you add some. Results are not submitted while bots are on (the result guard turns on), and the button hides in multiplayer.
+
+How it works: the game's singleplayer match has one robot, but its physics engine already runs several robots from a list and takes one input per robot each step. Patches in `tools/mod-build.js` ("bots in singleplayer") add the bots to that list and feed their inputs to the engine; `tools/ext-bots.js` (config, start spots, the worker hook), `tools/ext-bots-ai.js` (the driver) and `tools/ext-bots-ui.js` (the panel) run in the page.
+
+**The AI** is the FRSim learning bot by **tdizzy56** ([FRSIM-ai-by-claude](https://github.com/tdizzy56/FRSIM-ai-by-claude), `frsim-rebuilt-bot.user.js`), used with the owner's permission. That repo has no license file, so its code is **not committed here**: `tools/mk-bot-ai.js` reads a local clone (`git clone https://github.com/tdizzy56/FRSIM-ai-by-claude mods/frsim-ai-src`) and generates `mods/bots/frsim-ai.js`, a factory that makes one driver per bot. Its decision code runs unchanged; the generator replaces how it finds the game (each bot gets its own view of the match), its keyboard (a virtual one, read as the bot's input) and its memory (in memory, per bot), and removes everything that touches the page. Every edit is asserted, so a new AI version fails loudly. `node tools/build-all.js` includes it when the generated file exists; `NO_BOT_AI=1` leaves it out of a build.
+
+Checked in the live game with 5 bots (2 + 3): a full auto and the first shift played out, the bots collected, went to the hub, shot and passed, and both alliances scored. Not tested: the leaderboard guard against a real submit, and performance on slow machines.
+
 ## Chrome extension
 
 Build everything with one command:
