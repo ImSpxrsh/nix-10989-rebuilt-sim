@@ -46,6 +46,8 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
 .sets{border:1px solid var(--line);background:var(--blk)}
 .set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px 11px 14px;border-top:1px solid var(--line)}.set:first-child{border-top:0}
 .set div{font:700 13px var(--sans)}.set small{display:block;font:500 11px/1.3 var(--mono);color:var(--mute);margin-top:3px}
+select{appearance:none;background:var(--blk2);border:1px solid #3a3a40;color:var(--ink);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;padding:7px 9px;cursor:pointer;flex:none}
+select:hover{background:#242428}select:focus{outline:1px solid var(--y);outline-offset:1px}
 input[type=checkbox]{appearance:none;width:42px;height:22px;background:var(--blk2);border:1px solid #3a3a40;position:relative;cursor:pointer;flex:none;transition:background .22s var(--ease),border-color .22s}
 input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;background:var(--mute);transition:transform .25s var(--ease),background .22s}
 input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok)}input[type=checkbox]:checked::after{transform:translateX(20px);background:#0c0c0d}
@@ -77,8 +79,14 @@ button:hover{background:#fde047}button.sec:hover{background:var(--blk2)}button:a
 <div class="set"><div>Result guard<small>no results sent with mod robots</small></div><input type="checkbox" id="guard" checked disabled></div>
 </div>
 
+<h2 class="r" style="--i:8">Graphics</h2>
+<div class="sets r" style="--i:9">
+<div class="set"><div>Graphics overhaul<small>golden-hour sky and long shadows; off = vanilla</small></div><input type="checkbox" id="gfx"></div>
+<div class="set"><div>Look<small>applies on reload</small></div><select id="gfxpreset"><option value="golden">Golden hour</option><option value="daylight">Daylight</option></select></div>
+</div>
+
 <div id="hint"><div><p>Reload the page to apply</p></div></div>
-<div class="btns r" style="--i:8"><button id="reload">Reload page</button><button class="sec" id="open">Open FRS</button></div>
-<div class="foot r" style="--i:9">Don't submit scores with mod robots</div>
+<div class="btns r" style="--i:10"><button id="reload">Reload page</button><button class="sec" id="open">Open FRS</button></div>
+<div class="foot r" style="--i:11">Don't submit scores with mod robots</div>
 </main>
-<script src="popup.js"></script></body></html>
+<script src="gfx-presets.js"></script><script src="popup.js"></script></body></html>

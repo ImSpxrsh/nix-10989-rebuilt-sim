@@ -29,7 +29,7 @@ const PAGE_API = `(function(){
     var R = new RegExp(re, 'i'), best = null, bs = 1e9;
     var all = document.querySelectorAll('button, a, [role=button], [role=menuitem], [role=link], li, div, span');
     for (var i = 0; i < all.length && i < 6000; i++) {
-      var e = all[i]); if (!vis(e)) continue; var t = text(e); if (!t || t.length > 30 || !R.test(t)) continue;
+      var e = all[i]; if (!vis(e)) continue; var t = text(e); if (!t || t.length > 30 || !R.test(t)) continue;
       var rank = (/^(BUTTON|A)$/.test(e.tagName) || e.getAttribute('role') ? 0 : 1000) + t.length; if (rank < bs) { bs = rank; best = e; }
     }
     return best;
@@ -61,8 +61,8 @@ async function launch(opts = {}) {
   if (!CHROME) throw new Error('no Chrome/Edge found');
   const port = 9600 + Math.floor(Math.random() * 300), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebuilt-'));
   // never let Chrome treat the window as hidden (a locked or covered screen would pause rendering, and the game's countdown with it)
-  const FRESH = ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling'];
-  const flags = ['--remote-debugging-port=' + port, '--user-data-dir=' + dir, '--no-first-run', '--mute-audio', '--window-size=' + (opts.size || '900,700')].concat(FRESH, opts.flags || [], ['about:blank']);
+  const FRESH = ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling' + (opts.extension ? ',DisableLoadExtensionCommandLineSwitch' : '')];
+  const flags = ['--remote-debugging-port=' + port, '--user-data-dir=' + dir, '--no-first-run', '--mute-audio', '--window-size=' + (opts.size || '900,700')].concat(FRESH, opts.extension ? ['--load-extension=' + opts.extension, '--disable-extensions-except=' + opts.extension] : [], opts.flags || [], ['about:blank']);
   // HEADLESS is the one central default: no window, no taskbar button, nothing on screen. Only FRC_HEADED=1 (a deliberate debugging choice in the
   // environment, never a script's own `headed: true`) opens real windows, and those are pushed off screen and not activated.
   // FRC_VISIBLE=1 (only for tools/demo.js, which the user asked for) opens one normal on-screen window so a person can play in it.
@@ -117,7 +117,7 @@ async function launch(opts = {}) {
       return { you, auto: num('Auto'), teleop: num('Teleop'), fed: num('Fed'), tower: num('Tower'), accuracy: num('Accuracy'), fouls: num('Fouls'), allianceTotal: total(), benchmark: best[1] ? +best[1] : null, benchmarkBy: best[2] || null };
     };
     // keys by physical code (what games read): w a s d j k l, shift, space
-    const KEYS = { w: ['w', 'KeyW', 87], a: ['a', 'KeyA', 65], s: ['s', 'KeyS', 83], d: ['d', 'KeyD', 68], j: ['j', 'KeyJ', 74], k: ['k', 'KeyK', 75], l: ['l', 'KeyL', 76], shift: ['Shift', 'ShiftLeft', 16], space: [' ', 'Space', 32] };
+    const KEYS = { w: ['w', 'KeyW', 87], a: ['a', 'KeyA', 65], s: ['s', 'KeyS', 83], d: ['d', 'KeyD', 68], j: ['j', 'KeyJ', 74], k: ['k', 'KeyK', 75], l: ['l', 'KeyL', 76], v: ['v', 'KeyV', 86], shift: ['Shift', 'ShiftLeft', 16], space: [' ', 'Space', 32] };
     Object.assign(KEYS, { down: ['ArrowDown', 'ArrowDown', 40], up: ['ArrowUp', 'ArrowUp', 38], left: ['ArrowLeft', 'ArrowLeft', 37], right: ['ArrowRight', 'ArrowRight', 39], enter: ['Enter', 'Enter', 13], esc: ['Escape', 'Escape', 27] });
     // one press and release of a menu key (the menus are keyboard driven: arrows move, Enter selects)
     S.tap = async (n, gap = 120) => { const [key, code, vk] = KEYS[n]; await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk }); if (n === 'enter') await send('Input.dispatchKeyEvent', { type: 'char', key, code, text: '\r', windowsVirtualKeyCode: vk }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk }); await sleep(gap); };

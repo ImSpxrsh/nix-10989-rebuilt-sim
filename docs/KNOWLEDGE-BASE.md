@@ -18,6 +18,7 @@ Conventions: **measured** = checked in the running game; **read** = taken from t
 
 ### 1.1b Rendering (summary; details in GRAPHICS-PLAN.md)
 - Match canvas: `shadows:"percentage"`, antialias on, fov 60, quality tiers (`frc-sim.graphics`: auto/low/medium/high: dpr 1 to 1.5 / shadow map 2048 / 1024 / 512) with a frame-time governor for resolution; scene = dark sky gradient, fog 26 to 85 m, one directional light (shadow camera +-12 x +-9 m), hemisphere + ambient light, a PMREM environment at 0.3, Neutral tone mapping, exposure 1.
+- **Optional graphics overhaul** (mod menu -> Graphics, phase 0 done): switches on the game's compiled-out cinematic path and adds a sky shader, warm low sun, field-fitted shadows and menu presets. Render-only. Files and details: `tools/ext-gfx.js`, `tools/gfx-presets.js`, `tools/gfx-shot.js`, section 0 of GRAPHICS-PLAN.md.
 
 ### 1.2 Field and coordinates
 - Field 16.541 m x 8.069 m. Game **world frame**: x along the field, z across, y up. Blue wall at x = -8.270, red at +8.270. Blue hub at world x = -3.645 (red mirrored). Origin is the field centre.
@@ -64,6 +65,8 @@ Per step, per robot id, an object read as 11 numbers: `x, y, turn, intake, score
 | `tools/ext-worker-shim.js` | runs first in the physics worker: resolves relative URLs in a blob worker |
 | `tools/nix-guard.js` | page guard: Worker wrapper, request blocker, status pill, M logo, font, service-worker removal |
 | `tools/ext-models.js` | serves `/__nix/<model>` from cache or GitHub |
+| `tools/ext-gfx.js`, `tools/gfx-presets.js` | graphics settings (`globalThis.__nixGfx`) and the shared Golden hour / Daylight presets |
+| `tools/gfx-shot.js` | before/after graphics shots and rAF frame times into `results/gfx/<preset>/` |
 | `tools/ext-bridge.js` | isolated-world bridge: settings, published rules, update check |
 | `tools/ext-popup.html/.js`, `tools/fonts/`, `tools/brand/` | mod menu, bundled fonts (Archivo, IBM Plex Mono, OFL), the M logo and icons |
 | `tools/ext-bots.js`, `ext-bots-ai.js`, `ext-bots-ui.js`, `mk-bot-ai.js` | bots in singleplayer (section 6) |
@@ -86,7 +89,8 @@ Test and probe scripts live in `tools/` (`test-*.js`, `probe-*.js`, `check-*.js`
 
 ### 3.1 Shape (Manifest V3)
 - Content scripts on `https://rebuilt.frsim.com/*`: **`guard.js`** (MAIN world, `document_start`) and **`bridge.js`** (isolated world). Popup `popup.html/js` is the mod menu. Permissions: `declarativeNetRequest` (kept for the on/off ruleset; `rules.json` is empty now), `storage`, `scripting`; host permission for the site. `web_accessible_resources`: `files/*`, `fonts/*`.
-- **`guard.js` is a concatenation**, in this order: `var __nixBundled = <rules>`, ext-autopatch, ext-hook, `var __nixWorkerSrc = <shim + autopatch + hook>`, nix-guard, ext-models, ext-bots, [third-party AI, ext-bots-ai], ext-bots-ui.
+- **`guard.js` is a concatenation**, in this order: `var __nixBundled = <rules>`, ext-autopatch, ext-hook, gfx-presets, ext-gfx, `var __nixWorkerSrc = <shim + autopatch + hook>`, nix-guard, ext-models, ext-bots, [third-party AI, ext-bots-ai], ext-bots-ui.
+- Graphics settings live under `chrome.storage.local.nixGfx` (menu writes, bridge mirrors to `<html data-nix-gfx>`, `ext-gfx` falls back to `localStorage.nixGfx`). Default off.
 - Dev builds default to version `0.7.0` (`EXT_VERSION` overrides); a release passes `--release X.Y.Z`.
 - `localStorage` keys on the site: `nixModsOff` ("1" = mods off), `nixBots` (bots config). `chrome.storage.local`: `nixSettings` (badge, phoenix, bruiser, spike (default **false**), mods), `nixPatches` (published rules), `nixUpdate`, `nixChecked`.
 
@@ -122,7 +126,7 @@ Test and probe scripts live in `tools/` (`test-*.js`, `probe-*.js`, `check-*.js`
 3. Changes to the extension shell (guard, hook, bridge, popup, new UI): new release; the status pill/popup show "update vX available" (GitHub releases API, every 30 min). A separate "updater extension" is not possible (extensions can't write to each other). Store publishing (Edge Add-ons, Chrome Web Store) is the only true auto-update and was not done.
 
 ### 3.7 UI
-- **Mod menu** (toolbar popup): flat, blocky, animated; Archivo + IBM Plex Mono bundled (no CDN); status card with a per-part checklist, robot rows (10989, 484, 293 BETA), settings (Mods on, status pill, result guard locked on), update chip, Reload/Open FRS. `node tools/check-menu.js` opens it and screenshots to `results/popup.png`.
+- **Mod menu** (toolbar popup): flat, blocky, animated; Archivo + IBM Plex Mono bundled (no CDN); status card with a per-part checklist, robot rows (10989, 484, 293 BETA), settings (Mods on, status pill, result guard locked on), Graphics (on/off, Golden hour | Daylight look), update chip, Reload/Open FRS. `node tools/check-menu.js` opens it and screenshots to `results/popup.png`.
 - **Status pill** next to the logo; **M logo** (`tools/brand/m-logo.svg`, white tile the height of the FRS letters) inserted after the site logo; icons 16/32/48/128 in `tools/brand/icons`. Icon PNGs were rendered with headless Edge.
 - **BOTS button + panel** on the setup screen (section 6).
 - "Mods on" off: `nixModsOff` stops the hook and bots UI on the next load; v0.5.0 lacks this.
@@ -138,6 +142,7 @@ node tools/build-all.js --release 0.7.1         # + dist/patches.json, dist/mode
   env: NO293=1 (leave 293 out), NO_BOT_AI=1 (leave the third-party AI out), EXT_VERSION=x.y.z
 node tools/open-frs.js                          # Edge app window with the extension (throwaway profile; FRS_TABS=1 for a tabbed window; FRS_DEBUG_PORT=n)
 node tools/check-frs.js                         # opens it, prints the status pill after 3 loads
+node tools/gfx-shot.js --preset golden          # graphics shots + frame times -> results/gfx/golden/ (also off, daylight)
 node tools/probe-roster.js                      # roster contents and mod errors
 node tools/test-293.js SPIKE 293                # picks the team, starts a match, drives/shoots, prints status
 node tools/fetch-live.js                        # re-download the live game chunks to site-js-live/ (after a game update)
@@ -247,6 +252,7 @@ A custom robot = a spec object built in `mod-build.js` by copying a base robot a
 - Hidden windows stall the match countdown; use focus emulation.
 - Random debug ports per run; close what you open.
 - Score noise is large (0-9 on the same settings with spread on). Turn spread off to compare variants, run twice.
+- Chrome stable no longer loads an extension from `--load-extension`; use Edge (`FRS_BROWSER`) for extension-path tests. `tools/gfx-shot.js` picks Edge itself. The setup preview uses a separate studio renderer, so the match scene's graphics changes only show in a match.
 
 ---
 
@@ -258,7 +264,7 @@ A custom robot = a spec object built in `mod-build.js` by copying a base robot a
 - Testing is slow in this environment; the owner often tests in their own browser and reports (their reports have been right every time: trust them over a clean automated run).
 
 ## 9. Open items and ideas
-- **Graphics overhaul:** see [`GRAPHICS-PLAN.md`](GRAPHICS-PLAN.md). Key finding: the production build still contains the leftovers of a compiled-out **cinematic mode** (settings `cinematic`, `sunAzimuth`, `motionBlur`; a golden-hour sun at 4 degrees with a warm colour; a shadow-fitting routine; a stripped sky shader and environment). The reveal-video look is very likely this same engine with the flag on. The game's tone mapping is Neutral; its three.js has the built-in post-processing hook (`setEffects`).
+- **Graphics overhaul:** see [`GRAPHICS-PLAN.md`](GRAPHICS-PLAN.md). Phase 0 is shipped (cinematic path, sky shader, field-fitted shadows, Graphics menu with Golden hour / Daylight). Next: sky-derived environment reflections, live sliders, then post-processing. The production build still contains the leftovers of a compiled-out **cinematic mode** (settings `cinematic`, `sunAzimuth`, `motionBlur`; a stripped sky shader and environment), which is what the mod switches on. The game's tone mapping is Neutral; its three.js has the built-in post-processing hook (`setEffects`).
 - Formalise robots as `robots/<team>/` folders (spec, model, renderer, colours) with one build command (adding 293 touched ~8 files).
 - Store publishing for true auto-update (review risk: a mod that edits another site's game code, bundled CAD).
 - Mimic more of 293's code quirks (section 5.6) if scoring behaviour should match their robot.
