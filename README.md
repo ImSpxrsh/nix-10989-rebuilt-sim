@@ -85,12 +85,18 @@ How it works: the game's singleplayer match has one robot, but its physics engin
 
 Checked in the live game with 5 bots (2 + 3): a full auto and the first shift played out, the bots collected, went to the hub, shot and passed, and both alliances scored. Not tested: the leaderboard guard against a real submit, and performance on slow machines.
 
+## Graphics (optional)
+
+The mod menu's **Graphics** section can switch on a golden-hour look for the match: a warm low sun, long shadows across the whole field, a real sky gradient with a sun disc, environment colour and exposure controls. Two looks are included, **Golden hour** and **Daylight**; it is off by default, applies on the next page reload, and only changes rendering (physics, replays and scoring are untouched). With it off every patch falls back to the game's own values.
+
+This uses the leftover cinematic renderer found in the game (sun constants, field-fitted shadow camera) and adds our own sky shader and settings. Files: `tools/ext-gfx.js` (settings), `tools/gfx-presets.js` (looks), `tools/gfx-shot.js` (before/after shots and frame times). Details and the roadmap (sky reflections, bloom, live sliders): [`docs/GRAPHICS-PLAN.md`](docs/GRAPHICS-PLAN.md).
+
 ## Chrome extension
 
 Build everything with one command:
 
 - `node tools/build-all.js` builds the local extension with every robot into `mods/extension` (load unpacked).
-- `node tools/build-all.js --release 0.5.1 --no293` makes a release: it also writes `dist/patches.json` and packs `mods/nix-extension.zip` and `mods/extension.crx` (`tools/package-ext.js`). The published releases leave SPIKE (293) out for now. Commit and push `dist/patches.json`, then attach the zip and crx to a GitHub release.
+- `node tools/build-all.js --release 0.8.0` makes a release: it also writes `dist/patches.json` and packs `mods/nix-extension.zip` and `mods/extension.crx` (`tools/package-ext.js`). SPIKE (293) is included but off by default in the menu (beta). Commit and push `dist/patches.json`, then attach the zip and crx to a GitHub release.
 
 The extension does **not** contain the game's code, only our edits. In the page, `guard.js` hooks the game's module loader (`globalThis.TURBOPACK`) and patches each module as it registers, so file names don't matter. Each edit is tried as exact text first and then by shape (`tools/ext-autopatch.js`: short minified names become wildcards), so small game updates that only rename variables keep working. Today's edits were checked against the previous game build and all of them were found. Anything that can't be found leaves the game unmodified, and the status pill says which part.
 
@@ -103,7 +109,7 @@ Updates come in three levels:
 `node tools/check-frs.js` opens Edge with the extension on the live site and prints the status pill.
 ### Mod menu and retry button
 
-The extension's toolbar icon opens a small **mod menu** (`tools/ext-popup.html`): the status of the open FRS tab, a master "Mods on" switch (off leaves the game unmodified, applies after a reload), per-robot switches that hide Phoenix or Bruiser in the robot picker, a switch for the status badge, a locked "Result guard" row, Reload page and Open FRS. Its settings are carried into the page by `tools/ext-bridge.js`. Next to the status badge on the page there is a **↻ retry** button that reloads the page and tries the mods again. `node tools/check-menu.js` opens a window and checks the badge, the retry button, the popup and a switch.
+The extension's toolbar icon opens a small **mod menu** (`tools/ext-popup.html`): the status of the open FRS tab, a master "Mods on" switch (off leaves the game unmodified, applies after a reload), per-robot switches that hide Phoenix or Bruiser in the robot picker, a switch for the status badge, a locked "Result guard" row, the Graphics switch and look selector, Reload page and Open FRS. Its settings are carried into the page by `tools/ext-bridge.js`. Next to the status badge on the page there is a **↻ retry** button that reloads the page and tries the mods again. `node tools/check-menu.js` opens a window and checks the badge, the retry button, the popup and a switch.
 
 ### Safety guard
 
